@@ -49,7 +49,7 @@ class Board:
         self.column_count: int = column_count
         self.mine_count: int = mine_count
 
-        self.generate_board(Tile(2, 3))
+        self.is_generated: bool = False
 
     def generate_board(self, first_tile: Tile) -> None:
         all_tiles: Set[Tuple[int, int]] = {
@@ -62,7 +62,7 @@ class Board:
         )
         safe_tiles.add((first_tile.x, first_tile.y))
 
-        # Utworzenie zbioru z mozliwymi komorkami na miny
+        # Utworzenie zbioru z mozliwymi polami na miny
         possible_mine_tiles: Set[Tuple[int, int]] = all_tiles - safe_tiles
 
         # print(possible_mine_tiles)
@@ -71,7 +71,7 @@ class Board:
         mines = random.sample(list(possible_mine_tiles), self.mine_count)
         # print(mines)
 
-        # Przejscie po wszystkich komorkach planszy, stworzenie prawidlowego typu komorki
+        # Przejscie po wszystkich polach planszy, stworzenie prawidlowego typu pola
         # i dodanie do listy glownej calej planszy - self.board
         for y in range(self.row_count):
             self.board.append([])
@@ -89,6 +89,8 @@ class Board:
                             NumberTile(x, y, number_of_surrounding_mines)
                         )
 
+        self.is_generated = True
+
     def get_neighbors(self, x: int, y: int) -> Set[Tuple[int, int]]:
         # Przejscie po kazdym polu do okola podanych koordynatow i zwrocenie ich jesli nie sa poza wymiarami planszy
         neighbors: Set[Tuple[int, int]] = set()
@@ -102,3 +104,31 @@ class Board:
                     neighbors.add((column, row))
 
         return neighbors
+
+    def get_neighbors_tiles(self, tile: Tile) -> Set[Tile]:
+        neighbors: Set[Tuple[int, int]] = self.get_neighbors(tile.x, tile.y)
+
+        return {self.board[y][x] for x, y in neighbors}
+
+    def handle_click(self, clicked_tile: Tile) -> Tuple[Set[Tile], bool]:
+        # Returns tiles to reveal and if the player lost
+        if not self.is_generated:
+            self.generate_board(clicked_tile)
+
+        tile = self.board[clicked_tile.y][clicked_tile.x]
+        return self.reveal_tile(tile)
+
+    def reveal_tile(self, tile: Tile) -> Tuple[Set[Tile], bool]:
+        tile.reveal()
+
+        revealed_tiles: Set[Tile] = {tile}
+        lost: bool = False
+        if isinstance(tile, MineTile):
+            lost = True
+        elif isinstance(tile, EmptyTile):
+            for neighbor in self.get_neighbors_tiles(tile):
+                if not neighbor.is_revealed:
+                    # obok pustego pola nie moze byc miny, wiec nie trzeba sprawdzac
+                    revealed_tiles |= self.reveal_tile(neighbor)[0]
+
+        return revealed_tiles, lost
