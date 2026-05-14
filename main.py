@@ -9,6 +9,8 @@ from PySide6.QtWidgets import (
     QPushButton,
     QWidget,
 )
+from typing import List
+from core.board import Board
 
 
 """
@@ -21,6 +23,11 @@ class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
 
+        self.tile_buttons: List[List[QPushButton]] = []
+        self.row_count: int = 9
+        self.column_count: int = 9
+        self.mine_count: int = 10
+
         main_view = QWidget()
         main_layout = QBoxLayout(QBoxLayout.Direction.TopToBottom)
         title = QLabel("MineSweeper", alignment=Qt.AlignmentFlag.AlignCenter)
@@ -31,9 +38,12 @@ class MainWindow(QMainWindow):
         game_layout.setHorizontalSpacing(0)
         game_layout.setVerticalSpacing(0)
 
-        for i in range(10):
-            for j in range(20):
-                game_layout.addWidget(QPushButton("X"), j, i)
+        for y in range(self.row_count):
+            self.tile_buttons.append([])
+            for x in range(self.column_count):
+                button = QPushButton()
+                game_layout.addWidget(button, y, x)
+                self.tile_buttons[y].append(button)
 
         main_layout.addWidget(game_view)
         game_view.setLayout(game_layout)
@@ -48,4 +58,4 @@ if __name__ == "__main__":
     window.show()
 
     app.exec()
-    # board = Board(5, 10, 3)
+    # board = Board(row_count=9, column_count=12, mine_count=3)
