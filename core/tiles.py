@@ -3,9 +3,13 @@ class Tile:
         self.x = x
         self.y = y
         self.is_revealed: bool = False
+        self.is_flagged: bool = False
 
     def reveal(self):
         self.is_revealed = True
+
+    def toggle_flag(self):
+        self.is_flagged = not self.is_flagged
 
 
 class MineTile(Tile):

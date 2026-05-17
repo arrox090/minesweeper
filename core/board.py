@@ -1,44 +1,6 @@
 from typing import Tuple, List, Set, Optional
 import random
 from core.tiles import Tile, MineTile, EmptyTile, NumberTile
-from dataclasses import dataclass
-#
-#
-# @dataclass
-# class SurroundingTiles:
-#     top_left: Optional[Tile] = None
-#     top: Optional[Tile] = None
-#     top_right: Optional[Tile] = None
-#     left: Optional[Tile] = None
-#     right: Optional[Tile] = None
-#     bottom_left: Optional[Tile] = None
-#     bottom: Optional[Tile] = None
-#     bottom_right: Optional[Tile] = None
-#
-#     last_assigned: int = 0
-#
-#     def __post_init__(self):
-#         self.tiles = (
-#             self.top_left,
-#             self.top,
-#             self.top_right,
-#             self.left,
-#             self.right,
-#             self.bottom_left,
-#             self.bottom,
-#             self.bottom_right,
-#         )
-#
-#     def mine_count(self):
-#         counter: int = 0
-#         for tile in self.tiles:
-#             if isinstance(tile, MineTile):
-#                 counter += 1
-#
-#         return counter
-#
-#     def assign_next_tile(self, tile: Tile):
-#         pass
 
 
 class Board:
@@ -50,6 +12,9 @@ class Board:
         self.mine_count: int = mine_count
 
         self.is_generated: bool = False
+
+        self.flagged_tiles: Set[Tile] = set()
+        self.revealed_tiles_count: int = 0
 
     def generate_board(self, first_tile: Tile) -> None:
         all_tiles: Set[Tuple[int, int]] = {
@@ -111,15 +76,31 @@ class Board:
         return {self.board[y][x] for x, y in neighbors}
 
     def handle_click(self, clicked_tile: Tile) -> Tuple[Set[Tile], bool]:
-        # Returns tiles to reveal and if the player lost
+        """
+        Zwraca pola do odkrycia oraz czy gracz przegral (kliknal na mine)
+        """
+
+        # Jesli plansza nie jest jeszcze wygenerowana (pierwszy ruch gracza) to wygeneruj
         if not self.is_generated:
             self.generate_board(clicked_tile)
 
         tile = self.board[clicked_tile.y][clicked_tile.x]
+
+        # Jesli pole jest oflagowane, nie mozna go odkryc
+        if tile.is_flagged:
+            return set(), False
+
         return self.reveal_tile(tile)
 
     def reveal_tile(self, tile: Tile) -> Tuple[Set[Tile], bool]:
         tile.reveal()
+        self.revealed_tiles_count += 1
+        # if thats true - player won
+        if (
+            self.revealed_tiles_count
+            == self.row_count * self.column_count - self.mine_count
+        ):
+            pass
 
         revealed_tiles: Set[Tile] = {tile}
         lost: bool = False
@@ -132,3 +113,30 @@ class Board:
                     revealed_tiles |= self.reveal_tile(neighbor)[0]
 
         return revealed_tiles, lost
+
+    def toggle_flag(self, clicked_tile: Tile) -> bool:
+        # nie powinno to byc mozliwe zeby ta metoda zostala wywolana przed wygenerowaniem planszy
+        assert self.is_generated, "Right click request without board generated"
+
+        tile = self.board[clicked_tile.y][clicked_tile.x]
+        tile.toggle_flag()
+
+        if tile.is_flagged:
+            self.flagged_tiles.add(tile)
+            # Return if won or set self.won to true?
+            self.check_win()
+        else:
+            self.flagged_tiles.remove(tile)
+
+        return tile.is_flagged
+
+    def check_win(self) -> bool:
+        # Also check for if all are revealed
+        if len(self.flagged_tiles) != self.mine_count:
+            return False
+
+        for tile in self.flagged_tiles:
+            if not isinstance(tile, MineTile):
+                return False
+
+        return True

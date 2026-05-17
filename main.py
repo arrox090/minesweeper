@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 import sys
-from PySide6.QtCore import Qt, QSize
+from PySide6.QtCore import Qt, QSize, Signal
 from PySide6.QtWidgets import (
     QApplication,
     QBoxLayout,
@@ -23,14 +23,21 @@ cell: bomb, count, empty?
 
 
 class MineButton(QPushButton):
+    right_clicked = Signal()
+
     def __init__(self, tile_x: int, tile_y: int) -> None:
         super().__init__()
         self.tile_position = Tile(tile_x, tile_y)
-        # self.tile_x: int = tile_x
-        # self.tile_y: int = tile_y
 
         # Wymuszenie idealnego kwadratu dla przycisku
         self.setFixedSize(QSize(40, 40))
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.RightButton:
+            self.right_clicked.emit()
+
+        elif event.button() == Qt.MouseButton.LeftButton:
+            super().mousePressEvent(event)
 
 
 class MainWindow(QMainWindow):
@@ -60,6 +67,7 @@ class MainWindow(QMainWindow):
             for x in range(self.column_count):
                 button = MineButton(x, y)
                 button.clicked.connect(self.tile_clicked)
+                button.right_clicked.connect(self.tile_right_clicked)
                 game_layout.addWidget(button, y, x)
                 self.tile_buttons[y].append(button)
 
@@ -93,6 +101,23 @@ class MainWindow(QMainWindow):
             elif isinstance(tile, MineTile):
                 button.setStyleSheet("background-color: #ff4d4d; color: white;")
                 button.setText("💣")
+
+    def tile_right_clicked(self):
+        # Jesli plansza nie zostala jeszcze wygenerowana (gracz nie odkryl zadnego pola)
+        # to ignorujemy oflagowanie pola
+        if not self.board.is_generated:
+            return
+
+        button: MineButton = self.sender()
+
+        is_flagged: bool = self.board.toggle_flag(button.tile_position)
+
+        if is_flagged:
+            button.setText("🚩")
+            button.setStyleSheet("color: red; font-weight: bold;")
+        else:
+            button.setText("")
+            button.setStyleSheet("")
 
 
 if __name__ == "__main__":
