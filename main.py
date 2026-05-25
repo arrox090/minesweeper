@@ -13,7 +13,8 @@ from PySide6.QtWidgets import (
 )
 from typing import List, Optional
 from core.board import Board
-from core.constants import GameState
+from core.constants import BoardSize, GameState
+from core.leaderboard import Leaderboard
 from core.tiles import TilePosition, Tile
 from ui.styles import TILE_STYLES
 
@@ -41,11 +42,18 @@ class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
 
+        # TODO: create menu so those are not hard coded
+        self.board_size = BoardSize.BEGINNER
+        self.username = "Unknown"
         self.row_count: int = 9
         self.column_count: int = 9
         self.mine_count: int = 10
 
+        # TODO: count time actually
+        self.time = 0
+
         self.board: Optional[Board] = None
+        self.leaderboard = Leaderboard()
 
         main_view = QWidget()
         main_layout = QBoxLayout(QBoxLayout.Direction.TopToBottom)
@@ -75,20 +83,21 @@ class MainWindow(QMainWindow):
             self.tile_buttons.append([])
             for x in range(self.column_count):
                 button = MineButton(x, y)
-                button.clicked.connect(self.tile_clicked)
-                button.right_clicked.connect(self.tile_right_clicked)
+                button.clicked.connect(lambda _, b=button: self.tile_clicked(b))
+                button.right_clicked.connect(
+                    lambda _, b=button: self.tile_right_clicked(b)
+                )
                 self.game_layout.addWidget(button, y, x)
                 self.tile_buttons[y].append(button)
 
-    def tile_clicked(self) -> None:
-        button: MineButton = self.sender()  # type: ignore
+    def tile_clicked(self, button: MineButton) -> None:
+        assert self.board is not None, "Left-click triggered without an active board"
 
         tiles_to_reveal = self.board.handle_click(button.tile_position)
 
         for tile in tiles_to_reveal:
             self._reveal_tile_visually(tile)
 
-        # TODO:
         if self.board.state != GameState.ONGOING:
             if self.board.state == GameState.LOST:
                 for mine in self.board.all_mines:
@@ -99,7 +108,10 @@ class MainWindow(QMainWindow):
 
             if self.board.state == GameState.WON:
                 dialog.setText("Congratulations! You cleared the minefield!")
-                print("TODO: Save score to leaderboard here")
+                # self.leaderboard.add_entry(
+                #     self.board_size,
+                #     LeaderboardEntry(self.username, self.mine_count, time),
+                # )
             else:
                 dialog.setText("Boom! You hit a mine.")
 
@@ -107,6 +119,7 @@ class MainWindow(QMainWindow):
                 "Play Again", QMessageBox.ButtonRole.AcceptRole
             )
             exit_btn = dialog.addButton("Exit", QMessageBox.ButtonRole.RejectRole)
+            # TODO: add go back to menu
 
             dialog.exec()
 
@@ -138,13 +151,13 @@ class MainWindow(QMainWindow):
 
         self._start_game()
 
-    def tile_right_clicked(self) -> None:
+    def tile_right_clicked(self, button: MineButton) -> None:
+        assert self.board is not None, "Right-click triggered without an active board"
+
         # Jesli plansza nie zostala jeszcze wygenerowana (gracz nie odkryl zadnego pola)
         # to ignorujemy oflagowanie pola
         if not self.board.is_generated:
             return
-
-        button: MineButton = self.sender()  # type: ignore
 
         is_flagged: Optional[bool] = self.board.toggle_flag(button.tile_position)
         if is_flagged is None:
@@ -160,8 +173,9 @@ class MainWindow(QMainWindow):
 
 
 if __name__ == "__main__":
-    app = QApplication(sys.argv)
-    window = MainWindow()
-    window.show()
-
-    app.exec()
+    leaderboard = Leaderboard()
+    # app = QApplication(sys.argv)
+    # window = MainWindow()
+    # window.show()
+    #
+    # app.exec()
