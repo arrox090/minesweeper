@@ -1,28 +1,31 @@
 from typing import Tuple, List, Set, Optional
 import random
-from core.tiles import Tile, MineTile, EmptyTile, NumberTile
+from core.constants import GameState
+from core.tiles import Tile, MineTile, EmptyTile, NumberTile, TilePosition
 
 
 class Board:
     def __init__(self, row_count: int, column_count: int, mine_count: int) -> None:
-        self.board: List[List[Tile]] = []
+        self._board: List[List[Tile]] = []
 
-        self.row_count: int = row_count
-        self.column_count: int = column_count
-        self.mine_count: int = mine_count
+        self._row_count: int = row_count
+        self._column_count: int = column_count
+        self._mine_count: int = mine_count
 
-        self.is_generated: bool = False
+        self._is_generated: bool = False
+        self._state = GameState.ONGOING
 
-        self.flagged_tiles: Set[Tile] = set()
-        self.revealed_tiles_count: int = 0
+        self._all_mines: Set[MineTile] = set()
+        self._flagged_tiles: Set[Tile] = set()
+        self._revealed_tiles_count: int = 0
 
-    def generate_board(self, first_tile: Tile) -> None:
+    def _generate_board(self, first_tile: TilePosition) -> None:
         all_tiles: Set[Tuple[int, int]] = {
-            (x, y) for y in range(self.row_count) for x in range(self.column_count)
+            (x, y) for y in range(self._row_count) for x in range(self._column_count)
         }
 
         # Utworzenie zbioru koordynatow komorek, ktore nie moga byc minami, czyli pierwsza kliknieta + te do okola
-        safe_tiles: Set[Tuple[int, int]] = self.get_neighbors(
+        safe_tiles: Set[Tuple[int, int]] = self._get_neighbors(
             first_tile.x, first_tile.y
         )
         safe_tiles.add((first_tile.x, first_tile.y))
@@ -30,113 +33,131 @@ class Board:
         # Utworzenie zbioru z mozliwymi polami na miny
         possible_mine_tiles: Set[Tuple[int, int]] = all_tiles - safe_tiles
 
-        # print(possible_mine_tiles)
-
         # Wybranie losowo komorek na ktorych beda znajdowaly sie miny
-        mines = random.sample(list(possible_mine_tiles), self.mine_count)
-        # print(mines)
+        mines = random.sample(list(possible_mine_tiles), self._mine_count)
 
         # Przejscie po wszystkich polach planszy, stworzenie prawidlowego typu pola
         # i dodanie do listy glownej calej planszy - self.board
-        for y in range(self.row_count):
-            self.board.append([])
-            for x in range(self.column_count):
+        for y in range(self._row_count):
+            self._board.append([])
+            for x in range(self._column_count):
                 if (x, y) in mines:
-                    self.board[y].append(MineTile(x, y))
+                    mine_tile = MineTile(x, y)
+                    self._board[y].append(mine_tile)
+                    self._all_mines.add(mine_tile)
                 else:
                     number_of_surrounding_mines: int = sum(
-                        1 for tile in self.get_neighbors(x, y) if tile in mines
+                        1 for tile in self._get_neighbors(x, y) if tile in mines
                     )
                     if number_of_surrounding_mines == 0:
-                        self.board[y].append(EmptyTile(x, y))
+                        self._board[y].append(EmptyTile(x, y))
                     else:
-                        self.board[y].append(
+                        self._board[y].append(
                             NumberTile(x, y, number_of_surrounding_mines)
                         )
 
-        self.is_generated = True
+        self._is_generated = True
 
-    def get_neighbors(self, x: int, y: int) -> Set[Tuple[int, int]]:
+    def _get_neighbors(self, x: int, y: int) -> Set[Tuple[int, int]]:
         # Przejscie po kazdym polu do okola podanych koordynatow i zwrocenie ich jesli nie sa poza wymiarami planszy
         neighbors: Set[Tuple[int, int]] = set()
         for row in range(y - 1, y + 2):
             for column in range(x - 1, x + 2):
                 if (
-                    0 <= column <= self.column_count - 1
-                    and 0 <= row <= self.row_count - 1
+                    0 <= column <= self._column_count - 1
+                    and 0 <= row <= self._row_count - 1
                     and not (row == y and column == x)
                 ):
                     neighbors.add((column, row))
 
         return neighbors
 
-    def get_neighbors_tiles(self, tile: Tile) -> Set[Tile]:
-        neighbors: Set[Tuple[int, int]] = self.get_neighbors(tile.x, tile.y)
+    def _get_neighbors_tiles(self, tile: Tile) -> Set[Tile]:
+        neighbors: Set[Tuple[int, int]] = self._get_neighbors(tile.x, tile.y)
 
-        return {self.board[y][x] for x, y in neighbors}
+        return {self._board[y][x] for x, y in neighbors}
 
-    def handle_click(self, clicked_tile: Tile) -> Tuple[Set[Tile], bool]:
+    def handle_click(self, clicked_tile: TilePosition) -> Set[Tile]:
         """
         Zwraca pola do odkrycia oraz czy gracz przegral (kliknal na mine)
         """
 
+        # Jezeli gra jest just skonczona, nie wykonuj tej funkcji
+        if self._state != GameState.ONGOING:
+            return set()
+
         # Jesli plansza nie jest jeszcze wygenerowana (pierwszy ruch gracza) to wygeneruj
-        if not self.is_generated:
-            self.generate_board(clicked_tile)
+        if not self._is_generated:
+            self._generate_board(clicked_tile)
 
-        tile = self.board[clicked_tile.y][clicked_tile.x]
+        tile = self._board[clicked_tile.y][clicked_tile.x]
 
+        # Jesli pole jest oflagowane albo juz odkryte, nie mozna go odkryc
+        if tile.is_flagged or tile.is_revealed:
+            return set()
+
+        revealed_tiles = self._reveal_tile(tile)
+        if self._check_win():
+            self._state = GameState.WON
+
+        return revealed_tiles
+
+    def _reveal_tile(self, tile: Tile) -> Set[Tile]:
         # Jesli pole jest oflagowane, nie mozna go odkryc
         if tile.is_flagged:
-            return set(), False
+            return set()
 
-        return self.reveal_tile(tile)
-
-    def reveal_tile(self, tile: Tile) -> Tuple[Set[Tile], bool]:
         tile.reveal()
-        self.revealed_tiles_count += 1
-        # if thats true - player won
-        if (
-            self.revealed_tiles_count
-            == self.row_count * self.column_count - self.mine_count
-        ):
-            pass
+        self._revealed_tiles_count += 1
 
         revealed_tiles: Set[Tile] = {tile}
-        lost: bool = False
         if isinstance(tile, MineTile):
-            lost = True
+            self._state = GameState.LOST
         elif isinstance(tile, EmptyTile):
-            for neighbor in self.get_neighbors_tiles(tile):
+            for neighbor in self._get_neighbors_tiles(tile):
                 if not neighbor.is_revealed:
-                    # obok pustego pola nie moze byc miny, wiec nie trzeba sprawdzac
-                    revealed_tiles |= self.reveal_tile(neighbor)[0]
+                    revealed_tiles |= self._reveal_tile(neighbor)
 
-        return revealed_tiles, lost
+        return revealed_tiles
 
-    def toggle_flag(self, clicked_tile: Tile) -> bool:
+    def toggle_flag(self, clicked_tile: TilePosition) -> Optional[bool]:
+        # Jezeli gra jest just skonczona, nie wykonuj tej funkcji
+        if self._state != GameState.ONGOING:
+            return
+
         # nie powinno to byc mozliwe zeby ta metoda zostala wywolana przed wygenerowaniem planszy
-        assert self.is_generated, "Right click request without board generated"
+        assert self._is_generated, "Right click request without board generated"
 
-        tile = self.board[clicked_tile.y][clicked_tile.x]
+        tile = self._board[clicked_tile.y][clicked_tile.x]
         tile.toggle_flag()
 
         if tile.is_flagged:
-            self.flagged_tiles.add(tile)
-            # Return if won or set self.won to true?
-            self.check_win()
+            self._flagged_tiles.add(tile)
         else:
-            self.flagged_tiles.remove(tile)
+            self._flagged_tiles.remove(tile)
 
         return tile.is_flagged
 
-    def check_win(self) -> bool:
-        # Also check for if all are revealed
-        if len(self.flagged_tiles) != self.mine_count:
-            return False
+    def _check_win(self) -> bool:
+        if (
+            self._revealed_tiles_count
+            == self._row_count * self._column_count - self._mine_count
+        ):
+            return True
 
-        for tile in self.flagged_tiles:
-            if not isinstance(tile, MineTile):
-                return False
+        return False
 
-        return True
+    @property
+    def is_generated(self) -> bool:
+        """Pozwala odczytac is_generated normalnie ale nie zmienic"""
+        return self._is_generated
+
+    @property
+    def state(self) -> GameState:
+        """Pozwala odczytac state normalnie ale nie zmienic"""
+        return self._state
+
+    @property
+    def all_mines(self) -> Set[MineTile]:
+        """Pozwala odczytac all_mines normalnie ale nie zmienic"""
+        return self._all_mines

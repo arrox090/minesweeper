@@ -1,7 +1,7 @@
-from dataclasses import dataclass
 import sys
 from PySide6.QtCore import Qt, QSize, Signal
 from PySide6.QtWidgets import (
+    QMessageBox,
     QApplication,
     QBoxLayout,
     QGridLayout,
@@ -11,23 +11,20 @@ from PySide6.QtWidgets import (
     QWidget,
     QLayout,
 )
-from typing import List
+from typing import List, Optional
 from core.board import Board
-from core.tiles import EmptyTile, Tile, NumberTile, MineTile
+from core.constants import GameState
+from core.tiles import TilePosition, Tile
+from ui.styles import TILE_STYLES
 
 
-"""
-app: main screen (choose gamemode etc.), game screen (play sudoku)
-cell: bomb, count, empty?
-"""
-
-
+# TODO: make most private
 class MineButton(QPushButton):
     right_clicked = Signal()
 
     def __init__(self, tile_x: int, tile_y: int) -> None:
         super().__init__()
-        self.tile_position = Tile(tile_x, tile_y)
+        self.tile_position = TilePosition(tile_x, tile_y)
 
         # Wymuszenie idealnego kwadratu dla przycisku
         self.setFixedSize(QSize(40, 40))
@@ -48,7 +45,7 @@ class MainWindow(QMainWindow):
         self.column_count: int = 9
         self.mine_count: int = 10
 
-        self.board = Board(self.row_count, self.column_count, self.mine_count)
+        self.board: Optional[Board] = None
 
         main_view = QWidget()
         main_layout = QBoxLayout(QBoxLayout.Direction.TopToBottom)
@@ -57,60 +54,102 @@ class MainWindow(QMainWindow):
         main_layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
 
         game_view = QWidget()
-        game_layout = QGridLayout()
-        game_layout.setHorizontalSpacing(0)
-        game_layout.setVerticalSpacing(0)
+        self.game_layout = QGridLayout()
+        self.game_layout.setHorizontalSpacing(0)
+        self.game_layout.setVerticalSpacing(0)
 
         self.tile_buttons: List[List[MineButton]] = []
+
+        main_layout.addWidget(game_view)
+        game_view.setLayout(self.game_layout)
+        main_view.setLayout(main_layout)
+
+        self.setCentralWidget(main_view)
+
+        self._start_game()
+
+    def _start_game(self) -> None:
+        """Buduje nowa plansze i interfejs."""
+        self.board = Board(self.row_count, self.column_count, self.mine_count)
         for y in range(self.row_count):
             self.tile_buttons.append([])
             for x in range(self.column_count):
                 button = MineButton(x, y)
                 button.clicked.connect(self.tile_clicked)
                 button.right_clicked.connect(self.tile_right_clicked)
-                game_layout.addWidget(button, y, x)
+                self.game_layout.addWidget(button, y, x)
                 self.tile_buttons[y].append(button)
 
-        main_layout.addWidget(game_view)
-        game_view.setLayout(game_layout)
-        main_view.setLayout(main_layout)
+    def tile_clicked(self) -> None:
+        button: MineButton = self.sender()  # type: ignore
 
-        self.setCentralWidget(main_view)
-
-    def tile_clicked(self):
-        button: MineButton = self.sender()
-
-        tiles_to_reveal, player_lost = self.board.handle_click(button.tile_position)
-        if player_lost:
-            pass
+        tiles_to_reveal = self.board.handle_click(button.tile_position)
 
         for tile in tiles_to_reveal:
-            button = self.tile_buttons[tile.y][tile.x]
-            button.setChecked(True)
-            button.setEnabled(False)
+            self._reveal_tile_visually(tile)
 
-            if isinstance(tile, EmptyTile):
-                button.setStyleSheet(
-                    "background-color: #d1d1d1; border: 1px solid #999;"
-                )
-            if isinstance(tile, NumberTile):
-                button.setStyleSheet(
-                    "background-color: #505050; border: 1px solid #999;"
-                )
-                button.setText(str(tile.value))
-            elif isinstance(tile, MineTile):
-                button.setStyleSheet("background-color: #ff4d4d; color: white;")
-                button.setText("💣")
+        # TODO:
+        if self.board.state != GameState.ONGOING:
+            if self.board.state == GameState.LOST:
+                for mine in self.board.all_mines:
+                    self._reveal_tile_visually(mine)
 
-    def tile_right_clicked(self):
+            dialog = QMessageBox(self)
+            dialog.setWindowTitle("Game Over")
+
+            if self.board.state == GameState.WON:
+                dialog.setText("Congratulations! You cleared the minefield!")
+                print("TODO: Save score to leaderboard here")
+            else:
+                dialog.setText("Boom! You hit a mine.")
+
+            play_again_btn = dialog.addButton(
+                "Play Again", QMessageBox.ButtonRole.AcceptRole
+            )
+            exit_btn = dialog.addButton("Exit", QMessageBox.ButtonRole.RejectRole)
+
+            dialog.exec()
+
+            if dialog.clickedButton() == play_again_btn:
+                self.restart_game()
+            else:
+                self.close()
+
+    def _reveal_tile_visually(self, tile: Tile) -> None:
+        button = self.tile_buttons[tile.y][tile.x]
+        button.setChecked(True)
+        button.setEnabled(False)
+
+        # OPTIONALLY
+        # button.clicked.disconnect()
+        # button.right_clicked.disconnect()
+
+        button.setStyleSheet(TILE_STYLES.get(type(tile).__name__, ""))
+        button.setText(tile.get_display_value())
+
+    def restart_game(self) -> None:
+        self.tile_buttons.clear()
+
+        while self.game_layout.count():
+            item = self.game_layout.takeAt(0)
+            widget = item.widget()  # type: ignore
+            if widget is not None:
+                widget.deleteLater()
+
+        self._start_game()
+
+    def tile_right_clicked(self) -> None:
         # Jesli plansza nie zostala jeszcze wygenerowana (gracz nie odkryl zadnego pola)
         # to ignorujemy oflagowanie pola
         if not self.board.is_generated:
             return
 
-        button: MineButton = self.sender()
+        button: MineButton = self.sender()  # type: ignore
 
-        is_flagged: bool = self.board.toggle_flag(button.tile_position)
+        is_flagged: Optional[bool] = self.board.toggle_flag(button.tile_position)
+        if is_flagged is None:
+            print("Tried to toggle flag after game finished")
+            return
 
         if is_flagged:
             button.setText("🚩")
