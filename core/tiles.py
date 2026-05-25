@@ -74,3 +74,7 @@ class NumberTile(Tile):
 
     def get_display_value(self) -> str:
         return str(self._value)
+
+    @property
+    def value(self) -> int:
+        return self._value

@@ -21,3 +21,5 @@ SCORE_MULTIPLIER: int = 100
 LEADERBOARD_FILE_PATH = (
     Path(__file__).parent.parent / "data" / "leaderboard.json"
 ).resolve()
+
+MAX_ENTRIES_PER_LEADERBOARD: int = 10

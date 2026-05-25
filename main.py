@@ -11,15 +11,18 @@ from PySide6.QtWidgets import (
     QWidget,
     QLayout,
 )
-from typing import List, Optional
+from typing import List, Optional, Set
+from core.ai import MinesweeperAI
 from core.board import Board
 from core.constants import BoardSize, GameState
 from core.leaderboard import Leaderboard
-from core.tiles import TilePosition, Tile
+from core.tiles import EmptyTile, NumberTile, TilePosition, Tile
 from ui.styles import TILE_STYLES
 
 
-# TODO: make most private
+# TODO: make most private, logging?
+# TODO: Add ai flag all mines?
+# TODO: disable ai buttons until first reveal
 class MineButton(QPushButton):
     right_clicked = Signal()
 
@@ -53,6 +56,7 @@ class MainWindow(QMainWindow):
         self.time = 0
 
         self.board: Optional[Board] = None
+        self.ai: Optional[MinesweeperAI] = None
         self.leaderboard = Leaderboard()
 
         main_view = QWidget()
@@ -68,17 +72,47 @@ class MainWindow(QMainWindow):
 
         self.tile_buttons: List[List[MineButton]] = []
 
+        utility_view = QWidget()
+        utility_layout = QGridLayout()
+        ai_safe_move_button = QPushButton("AI Safe Move")
+        ai_safe_move_button.clicked.connect(self._ai_make_safe_move)
+        utility_layout.addWidget(ai_safe_move_button)
+        ai_safe_move_button = QPushButton("AI Flag Mine")
+        ai_safe_move_button.clicked.connect(self._ai_flag_mine)
+        utility_layout.addWidget(ai_safe_move_button)
+
         main_layout.addWidget(game_view)
+        main_layout.addWidget(utility_view)
         game_view.setLayout(self.game_layout)
+        utility_view.setLayout(utility_layout)
         main_view.setLayout(main_layout)
 
         self.setCentralWidget(main_view)
 
         self._start_game()
 
+    def _ai_make_safe_move(self):
+        assert self.ai is not None, (
+            "AI Make Safe Move triggered without an active board"
+        )
+
+        safe_move: Optional[TilePosition] = self.ai.make_safe_move()
+        if safe_move is not None:
+            self.tile_clicked(self.tile_buttons[safe_move.y][safe_move.x])
+
+    def _ai_flag_mine(self):
+        assert self.board is not None and self.ai is not None, (
+            "AI Flag Mine triggered without an active board"
+        )
+        mine: Optional[TilePosition] = self.ai.flag_mine(self.board.flagged_mines)
+        if mine is not None:
+            self.tile_right_clicked(self.tile_buttons[mine.y][mine.x])
+
     def _start_game(self) -> None:
         """Buduje nowa plansze i interfejs."""
         self.board = Board(self.row_count, self.column_count, self.mine_count)
+        self.ai = MinesweeperAI(self.row_count, self.column_count, self.mine_count)
+
         for y in range(self.row_count):
             self.tile_buttons.append([])
             for x in range(self.column_count):
@@ -91,11 +125,18 @@ class MainWindow(QMainWindow):
                 self.tile_buttons[y].append(button)
 
     def tile_clicked(self, button: MineButton) -> None:
-        assert self.board is not None, "Left-click triggered without an active board"
+        assert self.board is not None and self.ai is not None, (
+            "Left-click triggered without an active board"
+        )
 
         tiles_to_reveal = self.board.handle_click(button.tile_position)
 
         for tile in tiles_to_reveal:
+            if isinstance(tile, NumberTile):
+                self.ai.add_knowledge(TilePosition(tile.x, tile.y), tile.value)
+            elif isinstance(tile, EmptyTile):
+                self.ai.add_knowledge(TilePosition(tile.x, tile.y), 0)
+
             self._reveal_tile_visually(tile)
 
         if self.board.state != GameState.ONGOING:
@@ -161,7 +202,7 @@ class MainWindow(QMainWindow):
 
         is_flagged: Optional[bool] = self.board.toggle_flag(button.tile_position)
         if is_flagged is None:
-            print("Tried to toggle flag after game finished")
+            print("Tried to toggle flag after game finished!")
             return
 
         if is_flagged:
@@ -173,9 +214,8 @@ class MainWindow(QMainWindow):
 
 
 if __name__ == "__main__":
-    leaderboard = Leaderboard()
-    # app = QApplication(sys.argv)
-    # window = MainWindow()
-    # window.show()
-    #
-    # app.exec()
+    app = QApplication(sys.argv)
+    window = MainWindow()
+    window.show()
+
+    app.exec()

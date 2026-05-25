@@ -161,3 +161,7 @@ class Board:
     def all_mines(self) -> Set[MineTile]:
         """Pozwala odczytac all_mines normalnie ale nie zmienic"""
         return self._all_mines
+
+    @property
+    def flagged_mines(self) -> Set[TilePosition]:
+        return {TilePosition(tile.x, tile.y) for tile in self._flagged_tiles}
