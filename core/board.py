@@ -163,5 +163,5 @@ class Board:
         return self._all_mines
 
     @property
-    def flagged_mines(self) -> Set[TilePosition]:
+    def flagged_positions(self) -> Set[TilePosition]:
         return {TilePosition(tile.x, tile.y) for tile in self._flagged_tiles}

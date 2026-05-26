@@ -1,9 +1,24 @@
 {
   "BEGINNER": [
     {
-      "time": 50,
+      "player_name": "user1",
+      "mine_count": 40,
+      "time": 100
+    },
+    {
+      "player_name": "user3",
+      "mine_count": 24,
+      "time": 50
+    },
+    {
+      "player_name": "user2",
       "mine_count": 20,
-      "username": "user1"
+      "time": 50
+    },
+    {
+      "player_name": "user2",
+      "mine_count": 24,
+      "time": 70
     }
   ]
 }
