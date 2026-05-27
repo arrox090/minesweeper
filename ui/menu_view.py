@@ -198,3 +198,9 @@ class MenuView(QWidget):
         player_name: str = self._player_name_input.text()
 
         self.start_game_requested.emit(difficulty, mine_count, player_name)
+
+    def refresh_ui(self) -> None:
+        difficulty: Difficulty = list(Difficulty)[
+            self._difficulty_button_group.checkedId()
+        ]
+        self._recreate_leaderboard_table(difficulty)

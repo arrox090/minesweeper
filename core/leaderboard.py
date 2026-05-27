@@ -15,11 +15,12 @@ class LeaderboardEntry:
     player_name: str
     mine_count: int
     time: int
-    score: int = field(init=False)
 
     # TODO: add the divide by 0 exception
-    def __post_init__(self) -> None:
-        self.score = round((self.mine_count**2 / self.time) * SCORE_MULTIPLIER)
+    @property
+    def score(self) -> int:
+        # uzywamy property zamiast post_init i self.score zeby asdict nie zapisywalo score do pliku json
+        return round((self.mine_count**2 / self.time) * SCORE_MULTIPLIER)
 
 
 class Leaderboard:

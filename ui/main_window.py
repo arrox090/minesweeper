@@ -70,3 +70,5 @@ class MainWindow(QMainWindow):
             self._stacked_view.removeWidget(self._game_view)
             self._game_view.deleteLater()
             self._game_view = None
+
+        self._menu_view.refresh_ui()
