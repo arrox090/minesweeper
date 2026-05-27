@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field, asdict
+from pathlib import Path
 from core.constants import (
     MAX_ENTRIES_PER_LEADERBOARD,
     SCORE_MULTIPLIER,
@@ -6,7 +7,7 @@ from core.constants import (
     Difficulty,
 )
 import json
-from typing import Dict, List, Any
+from typing import Dict, List, Any, Optional
 from collections import defaultdict
 
 
@@ -24,7 +25,9 @@ class LeaderboardEntry:
 
 
 class Leaderboard:
-    def __init__(self) -> None:
+    def __init__(self, file_path: Optional[Path] = None) -> None:
+        self._file_path: Path = file_path or LEADERBOARD_FILE_PATH
+
         self._leaderboard_entries: Dict[Difficulty, List[LeaderboardEntry]] = (
             defaultdict(list)
         )
@@ -32,10 +35,10 @@ class Leaderboard:
 
     def _load_leaderboard(self) -> None:
 
-        if not LEADERBOARD_FILE_PATH.is_file():
+        if not self._file_path.is_file():
             return
 
-        text = LEADERBOARD_FILE_PATH.read_text(encoding="utf-8").strip()
+        text = self._file_path.read_text(encoding="utf-8").strip()
 
         if not text:
             return
@@ -76,7 +79,7 @@ class Leaderboard:
             for difficulty, entries in self._leaderboard_entries.items()
         }
 
-        with LEADERBOARD_FILE_PATH.open("w", encoding="utf-8") as file:
+        with self._file_path.open("w", encoding="utf-8") as file:
             json.dump(json_safe_dict, file, indent=2)
 
     def add_entry(self, difficulty: Difficulty, entry: LeaderboardEntry) -> None:
