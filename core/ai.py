@@ -59,7 +59,9 @@ class Sentence:
 
 
 class MinesweeperAI:
-    def __init__(self, row_count: int, column_count: int, total_mines: int) -> None:
+    def __init__(
+        self, row_count: int, column_count: int, total_mines: int, advanced_mode: bool
+    ) -> None:
         self._row_count = row_count
         self._column_count = column_count
 
@@ -72,6 +74,7 @@ class MinesweeperAI:
         self._dark_tile_mine_probability: float = 0
         self._probability_map: Dict[TilePosition, float] = {}
         self._probability_calculations_stop_requested: bool = False
+        self._advanced_mode: bool = advanced_mode
 
         self._revealed_tiles: Set[TilePosition] = set()
         self._mines: Set[TilePosition] = set()
@@ -177,12 +180,22 @@ class MinesweeperAI:
             if tile not in self._revealed_tiles:
                 return tile
 
+        if self._advanced_mode:
+            for tile, probability in self._probability_map.items():
+                if probability == 0:
+                    return tile
+
         return None
 
     def get_mine(self, flagged_tiles: Set[TilePosition]) -> Optional[TilePosition]:
         for tile in self._mines:
             if tile not in flagged_tiles:
                 return tile
+
+        if self._advanced_mode:
+            for tile, probability in self._probability_map.items():
+                if probability == 1 and tile not in flagged_tiles:
+                    return tile
 
         return None
 
@@ -248,11 +261,12 @@ class MinesweeperAI:
         self._backtrack(0, {})
 
         self._probability_map = {}
-        for tile, mine_count in self._tile_possible_mines.items():
-            self._probability_map[tile] = round(
-                mine_count / self._total_valid_mine_placements, 2
-            )
-            self._total_frontier_mines += mine_count
+        if self._total_valid_mine_placements > 0:
+            for tile, mine_count in self._tile_possible_mines.items():
+                self._probability_map[tile] = round(
+                    mine_count / self._total_valid_mine_placements, 2
+                )
+                self._total_frontier_mines += mine_count
 
         self._calculate_dark_tile_probability()
 

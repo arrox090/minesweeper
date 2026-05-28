@@ -38,7 +38,7 @@ class MineButton(QPushButton):
     def __init__(self, tile_x: int, tile_y: int) -> None:
         super().__init__()
         self._tile_position = TilePosition(tile_x, tile_y)
-        
+
         # Wymuszenie idealnego kwadratu dla przycisku
         # TODO: set fixed ration instead of size somehow?
         self.setMinimumSize(QSize(20, 20))
@@ -84,6 +84,7 @@ class GameView(QWidget):
         column_count: int,
         mine_count: int,
         player_name: str,
+        advanced_ai: bool,
         leaderboard: Leaderboard,
     ) -> None:
         super().__init__()
@@ -103,6 +104,7 @@ class GameView(QWidget):
         self._ai_thread: Optional[QThread] = None
         self._ai_worker: Optional[AIWorker] = None
         self._probability_map_visible: bool = False
+        self._advanced_ai: bool = advanced_ai
         self._leaderboard: Leaderboard = leaderboard
 
         self._tile_buttons: List[List[MineButton]] = []
@@ -127,8 +129,9 @@ class GameView(QWidget):
         # Container to center the grid and allow it to expand
         board_container = QWidget()
         board_container.setLayout(self._game_board_layout)
-        gameplay_layout.addWidget(board_container, alignment=Qt.AlignmentFlag.AlignCenter)
-
+        gameplay_layout.addWidget(
+            board_container, alignment=Qt.AlignmentFlag.AlignCenter
+        )
 
         utility_layout = QHBoxLayout()
 
@@ -140,14 +143,15 @@ class GameView(QWidget):
         ai_flag_mine_button.clicked.connect(self._ai_flag_mine)
         utility_layout.addWidget(ai_flag_mine_button)
 
-        self._ai_toggle_probability_map_button = QPushButton(
-            "AI Toggle Probability Map"
-        )
-        self._ai_toggle_probability_map_button.clicked.connect(
-            self._ai_toggle_probability_map
-        )
-        utility_layout.addWidget(self._ai_toggle_probability_map_button)
-        self._ai_toggle_probability_map_button.setDisabled(True)
+        if self._advanced_ai:
+            self._ai_toggle_probability_map_button = QPushButton(
+                "AI Toggle Probability Map"
+            )
+            self._ai_toggle_probability_map_button.clicked.connect(
+                self._ai_toggle_probability_map
+            )
+            utility_layout.addWidget(self._ai_toggle_probability_map_button)
+            self._ai_toggle_probability_map_button.setDisabled(True)
 
         gameplay_layout.addLayout(utility_layout)
 
@@ -232,7 +236,9 @@ class GameView(QWidget):
     def _start_game(self) -> None:
         """Buduje nowa plansze i interfejs."""
         self._board = Board(self._row_count, self._column_count, self._mine_count)
-        self._ai = MinesweeperAI(self._row_count, self._column_count, self._mine_count)
+        self._ai = MinesweeperAI(
+            self._row_count, self._column_count, self._mine_count, self._advanced_ai
+        )
 
         for y in range(self._row_count):
             self._tile_buttons.append([])
@@ -246,7 +252,8 @@ class GameView(QWidget):
                 self._tile_buttons[y].append(button)
 
     def _restart_game(self) -> None:
-        self._ai_toggle_probability_map_button.setDisabled(True)
+        if self._advanced_ai:
+            self._ai_toggle_probability_map_button.setDisabled(True)
 
         self._tile_buttons.clear()
 
@@ -310,8 +317,9 @@ class GameView(QWidget):
             "Left-click triggered without an active board"
         )
 
-        self._ai_hide_probability_map()
-        self._ai_toggle_probability_map_button.setDisabled(True)
+        if self._advanced_ai:
+            self._ai_hide_probability_map()
+            self._ai_toggle_probability_map_button.setDisabled(True)
 
         if not self._board.is_generated:
             # 1000ms -> 1s
@@ -321,7 +329,8 @@ class GameView(QWidget):
         tiles_to_reveal = self._board.handle_click(button.tile_position)
 
         if (
-            self._ai_thread is not None
+            self._advanced_ai
+            and self._ai_thread is not None
             and isValid(self._ai_thread)
             and self._ai_thread.isRunning()
         ):
@@ -336,7 +345,8 @@ class GameView(QWidget):
                 self._ai.add_knowledge(TilePosition(tile.x, tile.y), 0)
             self._reveal_tile_visually(tile)
 
-        self._ai_calculate_probability_map()
+        if self._advanced_ai:
+            self._ai_calculate_probability_map()
 
         if self._board.state != GameState.ONGOING:
             self._handle_game_over()
@@ -392,34 +402,43 @@ class GameView(QWidget):
             self._tile_right_clicked(self._tile_buttons[mine.y][mine.x])
 
     def _ai_toggle_probability_map(self) -> None:
-        assert self._ai is not None, (
-            "AI Toggle Probability Map triggered without an active board"
-        )
         if not self._probability_map_visible:
-            self._probability_map_visible = True
-            for row in self._tile_buttons:
-                for button in row:
-                    if button.isEnabled() and button.text() != "🚩":
-                        prob = 0.0
-                        if button.tile_position in self._ai.probability_map:
-                            prob = self._ai.probability_map[button.tile_position]
-                        elif button.tile_position in self._ai.safes:
-                            prob = 0.0
-                        elif button.tile_position in self._ai.mines:
-                            prob = 1.0
-                        else:
-                            prob = self._ai.dark_tile_mine_probability
-
-                        button.set_probability(prob)
+            self._ai_show_probability_map()
         else:
             self._ai_hide_probability_map()
 
+        self._probability_map_visible = not self._probability_map_visible
+
+    def _ai_show_probability_map(self) -> None:
+        assert self._ai is not None, (
+            "AI Toggle Probability Map triggered without an active board"
+        )
+
+        for row in self._tile_buttons:
+            for button in row:
+                if button.isEnabled() and button.text() != "🚩":
+                    prob = 0.0
+                    if button.tile_position in self._ai.probability_map:
+                        prob = self._ai.probability_map[button.tile_position]
+                    elif button.tile_position in self._ai.safes:
+                        prob = 0.0
+                    elif button.tile_position in self._ai.mines:
+                        prob = 1.0
+                    else:
+                        prob = self._ai.dark_tile_mine_probability
+
+                    button.set_probability(prob)
+
     def _ai_hide_probability_map(self) -> None:
-        self._probability_map_visible = False
         for row in self._tile_buttons:
             for button in row:
                 if button.isEnabled():
                     button.reset_visuals(button.text() == "🚩")
+
+    def _on_ai_probability_calculation_finish(self) -> None:
+        if self._probability_map_visible:
+            self._ai_show_probability_map()
+        self._ai_toggle_probability_map_button.setDisabled(False)
 
     def _ai_calculate_probability_map(self) -> None:
         assert self._ai is not None, (
@@ -431,9 +450,7 @@ class GameView(QWidget):
         self._ai_worker.moveToThread(self._ai_thread)
 
         self._ai_thread.started.connect(self._ai_worker.run)
-        self._ai_worker.finished.connect(
-            lambda: self._ai_toggle_probability_map_button.setDisabled(False)
-        )
+        self._ai_worker.finished.connect(self._on_ai_probability_calculation_finish)
         self._ai_worker.finished.connect(self._ai_thread.quit)
         self._ai_worker.finished.connect(self._ai_worker.deleteLater)
         self._ai_thread.finished.connect(self._ai_thread.deleteLater)

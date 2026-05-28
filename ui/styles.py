@@ -169,8 +169,52 @@ QLabel#TitleLabel {{
     color: {COLORS['accent']};
     font-size: 52px;
     font-weight: 900;
-    margin-bottom: 10px;
-    padding-bottom: 5px;
+    margin-bottom: 0px;
+    padding-bottom: 0px;
+}}
+
+QPushButton#QuitButton {{
+    background-color: {COLORS['surface']};
+    color: {COLORS['danger']};
+    border: 2px solid {COLORS['danger']};
+    font-size: 20px;
+    font-weight: bold;
+    border-radius: 8px;
+    padding: 0px;
+}}
+
+QPushButton#QuitButton:hover {{
+    background-color: {COLORS['danger']};
+    color: {COLORS['background']};
+}}
+
+/* Intuitive Toggle Styling for QCheckBox */
+QCheckBox#AdvancedAIToggle {{
+    spacing: 8px;
+    font-weight: bold;
+    color: {COLORS['text_muted']};
+}}
+
+QCheckBox#AdvancedAIToggle:checked {{
+    color: {COLORS['accent']};
+}}
+
+QCheckBox#AdvancedAIToggle::indicator {{
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    border: 2px solid {COLORS['border']};
+    background-color: {COLORS['surface']};
+}}
+
+QCheckBox#AdvancedAIToggle::indicator:checked {{
+    background-color: {COLORS['accent']};
+    border-color: {COLORS['accent_hover']};
+    image: url(none); /* Ensure no checkmark icon covers the color */
+}}
+
+QCheckBox#AdvancedAIToggle::indicator:hover {{
+    border-color: {COLORS['accent']};
 }}
 
 QLabel#MenuHeader {{

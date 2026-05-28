@@ -3,6 +3,7 @@ from PySide6.QtGui import QBrush, QColor, QFont, Qt
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QButtonGroup,
+    QCheckBox,
     QFormLayout,
     QGridLayout,
     QHBoxLayout,
@@ -23,8 +24,8 @@ from ui.styles import COLORS
 
 
 class MenuView(QWidget):
-    # poziom trudnosci, liczba min, nazwa gracza
-    start_game_requested = Signal(Difficulty, int, str)
+    # poziom trudnosci, liczba min, nazwa gracza, zaawansowany AI (prawdopodobienstwa miny na kazdym polu)
+    start_game_requested = Signal(Difficulty, int, str, bool)
 
     def __init__(self, leaderboard: Leaderboard) -> None:
         super().__init__()
@@ -102,7 +103,7 @@ class MenuView(QWidget):
         form_layout = QFormLayout()
         form_layout.setSpacing(15)
         form_layout.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
-        
+
         self._player_name_input = QLineEdit(placeholderText="Enter your name...")
         self._player_name_input.textChanged.connect(
             self._refresh_leaderboard_table_highlighting
@@ -118,34 +119,51 @@ class MenuView(QWidget):
             alignment=Qt.AlignmentFlag.AlignCenter,
         )
         self._mine_count_label.setObjectName("DashboardLabel")
-        mine_count_layout.addWidget(self._mine_count_label, alignment=Qt.AlignmentFlag.AlignCenter)
+        mine_count_layout.addWidget(
+            self._mine_count_label, alignment=Qt.AlignmentFlag.AlignCenter
+        )
 
         self._mine_count_slider = QSlider(orientation=Qt.Orientation.Horizontal)  # type: ignore
         self._mine_count_slider.valueChanged.connect(
             lambda x: self._mine_count_label.setText(f"{x} Mines")
         )
-        mine_count_layout.addWidget(self._mine_count_slider, alignment=Qt.AlignmentFlag.AlignCenter)
+        mine_count_layout.addWidget(
+            self._mine_count_slider, alignment=Qt.AlignmentFlag.AlignCenter
+        )
         self._reset_mine_slider(Difficulty.BEGINNER)
 
         mine_count_label = QLabel("Mines: ")
         mine_count_label.setObjectName("SettingsLabel")
         form_layout.addRow(mine_count_label, mine_count_layout)
         settings_layout.addLayout(form_layout)
-        
+
+        self._advanced_ai_toggle = QCheckBox("OFF")
+        self._advanced_ai_toggle.setObjectName("AdvancedAIToggle")
+        self._advanced_ai_toggle.toggled.connect(
+            lambda checked: self._advanced_ai_toggle.setText("ON" if checked else "OFF")
+        )
+        advanced_ai_label = QLabel("Advanced AI: ")
+        advanced_ai_label.setObjectName("SettingsLabel")
+        form_layout.addRow(advanced_ai_label, self._advanced_ai_toggle)
+
         settings_layout.addSpacing(10)
 
         difficulty_container = QWidget()
         difficulty_inner_layout = QVBoxLayout(difficulty_container)
         difficulty_inner_layout.setContentsMargins(0, 0, 0, 0)
-        difficulty_inner_layout.setSpacing(0) # Zero spacing for maximum proximity
+        difficulty_inner_layout.setSpacing(0)  # Zero spacing for maximum proximity
 
-        difficulty_label = QLabel("Difficulty Selection", alignment=Qt.AlignmentFlag.AlignCenter)
+        difficulty_label = QLabel(
+            "Difficulty Selection", alignment=Qt.AlignmentFlag.AlignCenter
+        )
         difficulty_label.setObjectName("SettingsLabel")
         difficulty_inner_layout.addWidget(difficulty_label)
 
         difficulty_chooser_layout = QGridLayout()
         difficulty_chooser_layout.setSpacing(8)
-        difficulty_chooser_layout.setContentsMargins(0, 5, 0, 0) # Small top margin for buttons
+        difficulty_chooser_layout.setContentsMargins(
+            0, 5, 0, 0
+        )  # Small top margin for buttons
         self._difficulty_button_group = QButtonGroup()
         for i, difficulty in enumerate(Difficulty):
             button = QPushButton(difficulty.value)
@@ -163,7 +181,7 @@ class MenuView(QWidget):
         self._difficulty_button_group.idClicked.connect(self._on_difficulty_changed)
         difficulty_inner_layout.addLayout(difficulty_chooser_layout)
         settings_layout.addWidget(difficulty_container)
-        
+
         settings_layout.addSpacing(25)
 
         # START BUTTON
@@ -185,7 +203,7 @@ class MenuView(QWidget):
         """Dynamic scaling of fonts and table heights based on window width."""
         base_width = 1200
         scale = self.width() / base_width
-        
+
         # Clamp scale to ensure it doesn't get too small or comically large
         scale = max(0.9, min(scale, 1.4))
 
@@ -210,7 +228,9 @@ class MenuView(QWidget):
         # Scale row height so they fill the table
         header_height = self._leaderboard_table.horizontalHeader().height()
         row_height = (self._leaderboard_table.height() - header_height) // 10
-        self._leaderboard_table.verticalHeader().setDefaultSectionSize(max(row_height, 35))
+        self._leaderboard_table.verticalHeader().setDefaultSectionSize(
+            max(row_height, 35)
+        )
 
         super().resizeEvent(event)
 
@@ -272,8 +292,9 @@ class MenuView(QWidget):
         ]
         mine_count: int = self._mine_count_slider.value()
         player_name: str = self._player_name_input.text()
+        advanced_ai: bool = self._advanced_ai_toggle.isChecked()
 
-        self.start_game_requested.emit(difficulty, mine_count, player_name)
+        self.start_game_requested.emit(difficulty, mine_count, player_name, advanced_ai)
 
     def refresh_ui(self) -> None:
         difficulty: Difficulty = list(Difficulty)[

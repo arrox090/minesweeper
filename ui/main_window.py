@@ -1,5 +1,7 @@
 from PySide6.QtGui import QFont, Qt
 from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QPushButton,
     QStackedWidget,
     QVBoxLayout,
     QLabel,
@@ -24,9 +26,26 @@ class MainWindow(QMainWindow):
 
         main_view = QWidget()
         main_layout = QVBoxLayout(main_view)
+
+        header_layout = QHBoxLayout()
+        header_layout.setContentsMargins(10, 5, 10, 5)
+        
+        # Spacer to balance the quit button and center the title
+        header_spacer = QWidget()
+        header_spacer.setFixedSize(40, 40)
+        header_layout.addWidget(header_spacer)
+
         title = QLabel("MineSweeper", alignment=Qt.AlignmentFlag.AlignCenter)
         title.setObjectName("TitleLabel")
-        main_layout.addWidget(title)
+        header_layout.addWidget(title, stretch=1)
+
+        quit_button = QPushButton("✕")
+        quit_button.setObjectName("QuitButton")
+        quit_button.setFixedSize(40, 40)
+        quit_button.clicked.connect(self.close)
+        header_layout.addWidget(quit_button)
+
+        main_layout.addLayout(header_layout)
 
         self._menu_view = MenuView(self._leaderboard)
         self._menu_view.start_game_requested.connect(self._start_game)
@@ -41,7 +60,11 @@ class MainWindow(QMainWindow):
         self.resize(1100, 800)
 
     def _start_game(
-        self, difficulty: Difficulty, mine_count: int, player_name: str
+        self,
+        difficulty: Difficulty,
+        mine_count: int,
+        player_name: str,
+        advanced_ai: bool,
     ) -> None:
         assert self._game_view is None, (
             "Have game view but should be deleted, as in menu right now"
@@ -55,6 +78,7 @@ class MainWindow(QMainWindow):
             difficulty_board_config.column_count,
             mine_count,
             player_name,
+            advanced_ai,
             self._leaderboard,
         )
         self._game_view.return_to_menu_requested.connect(self._return_to_menu)
@@ -77,10 +101,10 @@ class MainWindow(QMainWindow):
         base_width = 1200
         scale = self.width() / base_width
         scale = max(0.9, min(scale, 1.4))
-        
+
         # Target the TitleLabel by object name
         title = self.findChild(QLabel, "TitleLabel")
         if title:
             title.setStyleSheet(f"font-size: {int(52 * scale)}px;")
-            
+
         super().resizeEvent(event)
