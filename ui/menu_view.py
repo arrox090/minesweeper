@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 from typing import List, Optional
 from core.constants import BOARD_CONFIG_MAP, BoardConfig, Difficulty
 from core.leaderboard import Leaderboard
+from ui.styles import COLORS
 
 
 class MenuView(QWidget):
@@ -146,7 +147,6 @@ class MenuView(QWidget):
         self._leaderboard_table.setRowCount(len(entries))
 
         for row, entry in enumerate(entries):
-            # TODO: create constant for this maybe in styles
             for column, value in enumerate(
                 [
                     entry.player_name,
@@ -162,20 +162,18 @@ class MenuView(QWidget):
         self._refresh_leaderboard_table_highlighting()
 
     def _refresh_leaderboard_table_highlighting(self):
-        # TODO: pass that here or just make the label class variable
-        # TODO: if someone types fast wont it break?
-        # TODO: same for mine slider
         for row in range(self._leaderboard_table.rowCount()):
             name_item = self._leaderboard_table.item(row, 0)
-            if self._player_name_input.text().lower() == name_item.text().lower():
+            if self._player_name_input.text().strip().lower() == name_item.text().lower():
                 for column in range(self._leaderboard_table.columnCount()):
                     item = self._leaderboard_table.item(row, column)
-                    # TODO: change color!
-                    item.setBackground(QColor("yellow"))
+                    item.setBackground(QColor(COLORS["accent"]))
+                    item.setForeground(QColor(COLORS["background"]))
             else:
                 for column in range(self._leaderboard_table.columnCount()):
                     item = self._leaderboard_table.item(row, column)
                     item.setBackground(QBrush())
+                    item.setForeground(QColor(COLORS["text"]))
 
     def _on_difficulty_changed(self, difficulty_id: int):
         new_difficulty: Difficulty = list(Difficulty)[difficulty_id]

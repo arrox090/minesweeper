@@ -13,21 +13,19 @@ from ui.game_view import GameView
 from ui.menu_view import MenuView
 from core.leaderboard import Leaderboard
 from typing import Optional
+from ui.styles import MAIN_QSS
 
 
 class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self._leaderboard = Leaderboard()
-
-        title_font = QFont()
-        title_font.setBold(True)
-        title_font.setPointSize(30)
+        self.setStyleSheet(MAIN_QSS)
 
         main_view = QWidget()
         main_layout = QVBoxLayout(main_view)
         title = QLabel("MineSweeper", alignment=Qt.AlignmentFlag.AlignCenter)
-        title.setFont(title_font)
+        title.setObjectName("TitleLabel")
         main_layout.addWidget(title)
 
         self._menu_view = MenuView(self._leaderboard)

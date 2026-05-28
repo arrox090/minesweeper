@@ -32,6 +32,11 @@ BOARD_CONFIG_MAP: Dict[Difficulty, BoardConfig] = {
 }
 
 
+class TileType(Enum):
+    SAFE = 0
+    MINE = 1
+
+
 SCORE_MULTIPLIER: int = 100
 
 # cofa w folder wyzej (do folderu programu) i tworzy absolutna sciezke do data/leaderboard.json
