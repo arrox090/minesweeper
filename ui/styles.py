@@ -65,13 +65,13 @@ def get_probability_color(prob: float) -> str:
 
 def get_probability_style(prob: float) -> str:
     color = get_probability_color(prob)
-    return f"background-color: {COLORS['surface']}; color: {color}; border: 1px solid {color}; font-size: 10px; font-weight: bold; border-radius: 4px;"
+    # Increased font size and ensured background contrast for scuffed text fix
+    return f"background-color: {COLORS['surface']}; color: {color}; border: 1px solid {color}; font-size: 12px; font-weight: 900; border-radius: 4px;"
 
 MAIN_QSS = f"""
 QMainWindow, QWidget {{
     background-color: {COLORS['background']};
     color: {COLORS['text']};
-    font-family: 'Segoe UI', sans-serif;
 }}
 
 QPushButton {{
@@ -82,9 +82,29 @@ QPushButton {{
     font-weight: bold;
 }}
 
+QPushButton:checked {{
+    background-color: {COLORS['accent']};
+    color: {COLORS['background']};
+    border-color: {COLORS['accent_hover']};
+}}
+
+/* Target the class directly as requested. Fixes scuffed text by removing padding. */
+MineButton {{
+    padding: 0px;
+    margin: 0px;
+    font-size: 14px;
+    font-weight: 900;
+}}
+
 QPushButton:hover {{
     background-color: {COLORS['surface_alt']};
     border-color: {COLORS['accent']};
+}}
+
+/* Fix checked:hover scuffing */
+QPushButton:checked:hover {{
+    background-color: {COLORS['accent_hover']};
+    border-color: {COLORS['accent_hover']};
 }}
 
 QPushButton:pressed {{
@@ -147,8 +167,44 @@ QSlider::handle:horizontal {{
 
 QLabel#TitleLabel {{
     color: {COLORS['accent']};
-    font-size: 36px;
-    margin-bottom: 20px;
+    font-size: 52px;
+    font-weight: 900;
+    margin-bottom: 10px;
+    padding-bottom: 5px;
+}}
+
+QLabel#MenuHeader {{
+    color: {COLORS['accent']};
+    font-size: 24px;
+    font-weight: bold;
+    margin-bottom: 10px;
+}}
+
+QLabel#SettingsLabel {{
+    color: {COLORS['text_muted']};
+    font-size: 16px;
+    font-weight: bold;
+}}
+
+QPushButton#StartButton {{
+    background-color: {COLORS['surface']};
+    color: {COLORS['text']};
+    font-size: 18px;
+    font-weight: bold;
+    border: 2px solid {COLORS['accent']};
+    border-radius: 8px;
+    padding: 12px;
+}}
+
+QPushButton#StartButton:hover {{
+    background-color: {COLORS['surface_alt']};
+    color: {COLORS['text']};
+    border-color: {COLORS['accent']};
+}}
+
+QPushButton#StartButton:pressed {{
+    background-color: {COLORS['accent']};
+    color: {COLORS['background']};
 }}
 
 QLabel#DashboardLabel {{

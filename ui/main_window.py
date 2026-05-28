@@ -35,9 +35,10 @@ class MainWindow(QMainWindow):
         self._stacked_view.addWidget(self._menu_view)
 
         main_layout.addWidget(self._stacked_view)
-        main_layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
+        # Removed SetFixedSize to allow window resizing
 
         self.setCentralWidget(main_view)
+        self.resize(1100, 800)
 
     def _start_game(
         self, difficulty: Difficulty, mine_count: int, player_name: str
@@ -70,3 +71,16 @@ class MainWindow(QMainWindow):
             self._game_view = None
 
         self._menu_view.refresh_ui()
+
+    def resizeEvent(self, event):
+        """Scale the main title proportionally with window width."""
+        base_width = 1200
+        scale = self.width() / base_width
+        scale = max(0.9, min(scale, 1.4))
+        
+        # Target the TitleLabel by object name
+        title = self.findChild(QLabel, "TitleLabel")
+        if title:
+            title.setStyleSheet(f"font-size: {int(52 * scale)}px;")
+            
+        super().resizeEvent(event)

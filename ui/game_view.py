@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QMessageBox,
     QPushButton,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -37,8 +38,18 @@ class MineButton(QPushButton):
     def __init__(self, tile_x: int, tile_y: int) -> None:
         super().__init__()
         self._tile_position = TilePosition(tile_x, tile_y)
-        self.setFixedSize(QSize(40, 40))
+        
+        # Wymuszenie idealnego kwadratu dla przycisku
+        # TODO: set fixed ration instead of size somehow?
+        self.setMinimumSize(QSize(20, 20))
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.setStyleSheet(TILE_STYLES["HiddenTile"])
+
+    def heightForWidth(self, width: int) -> int:
+        return width
+
+    def sizeHint(self) -> QSize:
+        return QSize(40, 40)
 
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.RightButton:
@@ -102,15 +113,22 @@ class GameView(QWidget):
 
     def _setup_ui(self) -> None:
         main_layout = QHBoxLayout(self)
+        main_layout.setStretch(0, 4)
+        main_layout.setStretch(1, 1)
 
         # LEFT
         gameplay_view = QWidget()
         gameplay_layout = QVBoxLayout(gameplay_view)
 
         self._game_board_layout = QGridLayout()
-        self._game_board_layout.setHorizontalSpacing(0)
-        self._game_board_layout.setVerticalSpacing(0)
-        gameplay_layout.addLayout(self._game_board_layout)
+        self._game_board_layout.setHorizontalSpacing(1)
+        self._game_board_layout.setVerticalSpacing(1)
+
+        # Container to center the grid and allow it to expand
+        board_container = QWidget()
+        board_container.setLayout(self._game_board_layout)
+        gameplay_layout.addWidget(board_container, alignment=Qt.AlignmentFlag.AlignCenter)
+
 
         utility_layout = QHBoxLayout()
 
@@ -136,6 +154,8 @@ class GameView(QWidget):
         # RIGHT
         dashboard_view = QWidget()
         dashboard_layout = QVBoxLayout(dashboard_view)
+        dashboard_layout.setContentsMargins(10, 20, 10, 10)
+        dashboard_layout.setSpacing(15)
 
         player_name_label = QLabel(
             f"Player: {self._player_name}", alignment=Qt.AlignmentFlag.AlignCenter
@@ -164,8 +184,11 @@ class GameView(QWidget):
         menu_button.clicked.connect(self._return_to_menu)
         dashboard_layout.addWidget(menu_button)
 
-        main_layout.addWidget(gameplay_view)
-        main_layout.addWidget(dashboard_view)
+        # Spacer at the bottom keeps everything above it pushed to the top
+        dashboard_layout.addStretch(1)
+
+        main_layout.addWidget(gameplay_view, stretch=4)
+        main_layout.addWidget(dashboard_view, stretch=1)
 
     def _return_to_menu(self) -> None:
         if self._board is not None and not self._board.is_generated:
@@ -270,8 +293,8 @@ class GameView(QWidget):
         play_again_button = dialog.addButton(
             "Play Again", QMessageBox.ButtonRole.AcceptRole
         )
-        dialog.addButton("Exit", QMessageBox.ButtonRole.RejectRole)
         return_to_menu = dialog.addButton("Menu", QMessageBox.ButtonRole.AcceptRole)
+        dialog.addButton("Exit", QMessageBox.ButtonRole.RejectRole)
 
         dialog.exec()
 
@@ -291,6 +314,7 @@ class GameView(QWidget):
         self._ai_toggle_probability_map_button.setDisabled(True)
 
         if not self._board.is_generated:
+            # 1000ms -> 1s
             self._timer.start(1000)
             self._restart_button.setEnabled(True)
 
@@ -325,6 +349,7 @@ class GameView(QWidget):
 
         is_flagged: Optional[bool] = self._board.toggle_flag(button.tile_position)
         if is_flagged is None:
+            print("Tried to toggle flag after game ended")
             return
 
         button.reset_visuals(is_flagged)
@@ -406,15 +431,15 @@ class GameView(QWidget):
         self._ai_worker.moveToThread(self._ai_thread)
 
         self._ai_thread.started.connect(self._ai_worker.run)
-        self._ai_worker.finished.connect(self._on_ai_calculation_finished)
+        self._ai_worker.finished.connect(
+            lambda: self._ai_toggle_probability_map_button.setDisabled(False)
+        )
         self._ai_worker.finished.connect(self._ai_thread.quit)
         self._ai_worker.finished.connect(self._ai_worker.deleteLater)
         self._ai_thread.finished.connect(self._ai_thread.deleteLater)
 
         self._ai_thread.start()
+        self._ai_worker.finished.connect(self._ai_worker.deleteLater)
+        self._ai_thread.finished.connect(self._ai_thread.deleteLater)
 
-    def _on_ai_calculation_finished(self) -> None:
-        self._ai_toggle_probability_map_button.setDisabled(False)
-        if self._probability_map_visible:
-            self._probability_map_visible = False
-            self._ai_toggle_probability_map()
+        self._ai_thread.start()
