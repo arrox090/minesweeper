@@ -1,4 +1,5 @@
 from collections.abc import Callable, Set
+from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import (
     QApplication,
     QGridLayout,
@@ -11,7 +12,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from PySide6.QtCore import QObject, QThread, QTimer, Qt, QSize, Signal
+from PySide6.QtCore import QObject, QRect, QThread, QTimer, Qt, Signal
 from shiboken6 import isValid
 from core.leaderboard import Leaderboard, LeaderboardEntry
 from core.tiles import EmptyTile, MineTile, NumberTile, Tile, TilePosition
@@ -34,42 +35,34 @@ class AIWorker(QObject):
         self.finished.emit()
 
 
-class MineButton(QPushButton):
+class TileButton(QPushButton):
     right_clicked = Signal()
 
     def __init__(self, tile_x: int, tile_y: int) -> None:
         super().__init__()
         self._tile_position = TilePosition(tile_x, tile_y)
 
-        self.setMinimumSize(QSize(20, 20))
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setStyleSheet(TILE_STYLES["HiddenTile"])
 
-    # Wymusza kwadrat
-    def heightForWidth(self, width: int) -> int:
-        return width
-
-    # Podstawowy rozmiar
-    def sizeHint(self) -> QSize:
-        return QSize(40, 40)
-
-    def mousePressEvent(self, event):
-        if event.button() == Qt.MouseButton.RightButton:
-            self.right_clicked.emit()
-        else:
-            super().mousePressEvent(event)
-
     def set_probability(self, probability: float) -> None:
+        self.setProperty("is_percentage", True)
         self.setText(f"{probability:.0%}")
         self.setStyleSheet(get_probability_style(probability))
 
     def reset_visuals(self, is_flagged: bool = False) -> None:
+        self.setProperty("is_percentage", False)
         if is_flagged:
             self.setText("🚩")
             self.setStyleSheet(TILE_STYLES["FlaggedTile"])
         else:
             self.setText("")
             self.setStyleSheet(TILE_STYLES["HiddenTile"])
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.RightButton:
+            self.right_clicked.emit()
+        else:
+            super().mousePressEvent(event)
 
     @property
     def tile_position(self) -> TilePosition:
@@ -109,7 +102,7 @@ class GameView(QWidget):
         self._advanced_ai: bool = advanced_ai
         self._leaderboard: Leaderboard = leaderboard
 
-        self._tile_buttons: List[List[MineButton]] = []
+        self._tile_buttons: List[List[TileButton]] = []
 
         self._setup_ui()
         self._start_game()
@@ -119,8 +112,8 @@ class GameView(QWidget):
         main_layout.setStretch(0, 4)
         main_layout.setStretch(1, 1)
 
-        gameplay_view = QWidget()
-        gameplay_layout = QVBoxLayout(gameplay_view)
+        self._gameplay_view = QWidget()
+        self._gameplay_layout = QVBoxLayout(self._gameplay_view)
 
         # BOARD
         self._game_board_layout = QGridLayout()
@@ -129,12 +122,19 @@ class GameView(QWidget):
 
         board_container = QWidget()
         board_container.setLayout(self._game_board_layout)
-        gameplay_layout.addWidget(
-            board_container, alignment=Qt.AlignmentFlag.AlignCenter
+        board_container.setSizePolicy(
+            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored
+        )
+        self._gameplay_layout.addWidget(
+            board_container, stretch=10, alignment=Qt.AlignmentFlag.AlignCenter
         )
 
         # UTILITY
-        utility_layout = QHBoxLayout()
+        self._utility_view = QWidget()
+        self._utility_view.setSizePolicy(
+            QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed
+        )
+        utility_layout = QHBoxLayout(self._utility_view)
 
         ai_safe_move_button = QPushButton("AI Safe Move")
         ai_safe_move_button.clicked.connect(self._ai_make_safe_move)
@@ -154,7 +154,7 @@ class GameView(QWidget):
             utility_layout.addWidget(self._ai_toggle_probability_map_button)
             self._ai_toggle_probability_map_button.setDisabled(True)
 
-        gameplay_layout.addLayout(utility_layout)
+        self._gameplay_layout.addWidget(self._utility_view, stretch=0)
 
         # DASHBOARD
         dashboard_view = QWidget()
@@ -197,7 +197,7 @@ class GameView(QWidget):
 
         dashboard_layout.addStretch(1)
 
-        main_layout.addWidget(gameplay_view, stretch=4)
+        main_layout.addWidget(self._gameplay_view, stretch=4)
         main_layout.addWidget(dashboard_view, stretch=1)
 
     def _return_to_menu(self) -> None:
@@ -240,7 +240,7 @@ class GameView(QWidget):
         for y in range(self._row_count):
             self._tile_buttons.append([])
             for x in range(self._column_count):
-                button = MineButton(x, y)
+                button = TileButton(x, y)
                 button.clicked.connect(lambda _, b=button: self._tile_clicked(b))
                 button.right_clicked.connect(
                     lambda b=button: self._tile_right_clicked(b)
@@ -248,9 +248,12 @@ class GameView(QWidget):
                 self._game_board_layout.addWidget(button, y, x)
                 self._tile_buttons[y].append(button)
 
+        self._resize_tile_buttons()
+
     def _restart_game(self) -> None:
         if self._advanced_ai:
             self._ai_toggle_probability_map_button.setDisabled(True)
+            self._probability_map_visible = False
 
         self._tile_buttons.clear()
 
@@ -290,6 +293,7 @@ class GameView(QWidget):
         else:
             for mine in self._board.all_mines:
                 self._reveal_tile_visually(mine)
+                self._ai_hide_probability_map()
 
             dialog.setText("You Lost")
 
@@ -308,7 +312,7 @@ class GameView(QWidget):
         else:
             QApplication.instance().quit()  # type: ignore
 
-    def _tile_clicked(self, button: MineButton) -> None:
+    def _tile_clicked(self, button: TileButton) -> None:
         assert self._board is not None and self._ai is not None, (
             "Left-click triggered without an active board"
         )
@@ -339,7 +343,7 @@ class GameView(QWidget):
         if self._board.state != GameState.ONGOING:
             self._handle_game_over()
 
-    def _tile_right_clicked(self, button: MineButton) -> None:
+    def _tile_right_clicked(self, button: TileButton) -> None:
         assert self._board is not None, "Right-click triggered without an active board"
 
         if not self._board.is_generated:
@@ -458,3 +462,50 @@ class GameView(QWidget):
             self._ai.request_probability_calculations_stop()
             self._ai_thread.quit()
             self._ai_thread.wait()
+
+    def _resize_tile_buttons(self) -> None:
+        dimensions: QRect = self._gameplay_view.contentsRect()
+        available_width: int = dimensions.width()
+        available_height: int = dimensions.height()
+
+        if dimensions.width() <= 1:
+            parent = self.parentWidget()
+            if parent:
+                available_width = round(parent.width() * 0.8)
+                available_height = round(parent.height() * 0.9)
+            else:
+                return
+
+        # Minimalny margines
+        available_width = round(available_width * 0.9)
+        available_height = round(available_height * 0.9)
+
+        utility_height: int = self._utility_view.sizeHint().height()
+        available_height -= utility_height
+
+        tile_width: int = available_width // self._column_count
+        tile_height: int = available_height // self._row_count
+
+        square_size: int = min(tile_width, tile_height)
+
+        square_size = max(10, min(square_size, 60))
+        for row in self._tile_buttons:
+            for button in row:
+                if button.width() != square_size:
+                    button.setFixedSize(square_size, square_size)
+
+        base_font = int(0.5 * square_size)
+        mini_font = int(0.25 * square_size)
+
+        self.setStyleSheet(f"""
+            TileButton {{ font-size: {base_font}px; }}
+            TileButton[is_percentage="true"] {{ font-size: {mini_font}px; }}
+        """)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        """
+        Nadpisanie funkcji skalowania, aby pola planszy zmienialy sie w zaleznosci od wielkosci okna
+        """
+        self._resize_tile_buttons()
+
+        super().resizeEvent(event)

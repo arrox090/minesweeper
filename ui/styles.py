@@ -20,7 +20,7 @@ COLORS: Dict[str, str] = {
 
 TILE_STYLES: Dict[str, str] = {
     "EmptyTile": f"background-color: {COLORS['surface_alt']}; border: 1px solid {COLORS['border']}; border-radius: 4px;",
-    "NumberTile": f"background-color: {COLORS['surface']}; border: 1px solid {COLORS['border']}; border-radius: 4px; font-weight: bold;",
+    "NumberTile": f"background-color: {COLORS['surface']}; border: 1px solid {COLORS['border']}; border-radius: 4px;",
     "MineTile": f"background-color: {COLORS['danger']}; color: {COLORS['background']}; border-radius: 4px;",
     "HiddenTile": f"background-color: {COLORS['surface']}; border: 2px outset {COLORS['border']}; border-radius: 4px;",
     "FlaggedTile": f"background-color: {COLORS['surface']}; border: 2px outset {COLORS['border']}; border-radius: 4px; color: {COLORS['danger']};",
@@ -68,7 +68,7 @@ def get_probability_color(probability: float) -> str:
 
 def get_probability_style(probability: float) -> str:
     color: str = get_probability_color(probability)
-    return f"background-color: {COLORS['surface']}; color: {color}; border: 1px solid {color}; font-size: 12px; font-weight: 900; border-radius: 4px;"
+    return f"background-color: {COLORS['surface']}; color: {color}; border: 1px solid {color}; border-radius: 4px;"
 
 
 MAIN_QSS = f"""
@@ -91,12 +91,13 @@ QPushButton:checked {{
     border-color: {COLORS["accent_hover"]};
 }}
 
-MineButton {{
+TileButton {{
     padding: 0px;
     margin: 0px;
     font-size: 14px;
     font-weight: 900;
 }}
+TileButton[is_percentage="true"] {{ font-size: 8px; }}
 
 QPushButton:hover {{
     background-color: {COLORS["surface_alt"]};
