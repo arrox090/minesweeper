@@ -13,35 +13,39 @@ class Board:
         self._mine_count: int = mine_count
 
         self._is_generated: bool = False
-        self._state = GameState.ONGOING
+        self._game_state = GameState.ONGOING
 
         self._all_mines: Set[MineTile] = set()
         self._flagged_tiles: Set[Tile] = set()
         self._revealed_tiles_count: int = 0
 
     def _generate_board(self, first_tile: TilePosition) -> None:
-        all_tiles: Set[Tuple[int, int]] = {
-            (x, y) for y in range(self._row_count) for x in range(self._column_count)
+        all_tiles: Set[TilePosition] = {
+            TilePosition(x, y)
+            for y in range(self._row_count)
+            for x in range(self._column_count)
         }
 
-        # Utworzenie zbioru koordynatow komorek, ktore nie moga byc minami, czyli pierwsza kliknieta + te do okola
-        safe_tiles: Set[Tuple[int, int]] = self._get_neighbors(
-            first_tile.x, first_tile.y
+        # Utworzenie zbioru koordynatow pol, ktore nie moga byc minami, czyli pierwsza kliknieta + te do okola
+        safe_tiles: Set[TilePosition] = self._get_neighbors(*first_tile)
+        safe_tiles.add(first_tile)
+
+        possible_mine_tiles: Set[TilePosition] = all_tiles - safe_tiles
+
+        assert self._mine_count <= len(possible_mine_tiles), (
+            f"Mine count ({self._mine_count}) exceeds available tiles ({len(possible_mine_tiles)})!"
         )
-        safe_tiles.add((first_tile.x, first_tile.y))
 
-        # Utworzenie zbioru z mozliwymi polami na miny
-        possible_mine_tiles: Set[Tuple[int, int]] = all_tiles - safe_tiles
+        # Wybranie losowo pol na ktorych beda znajdowaly sie miny
+        mines: Set[TilePosition] = set(
+            random.sample(list(possible_mine_tiles), self._mine_count)
+        )
 
-        # Wybranie losowo komorek na ktorych beda znajdowaly sie miny
-        mines = random.sample(list(possible_mine_tiles), self._mine_count)
-
-        # Przejscie po wszystkich polach planszy, stworzenie prawidlowego typu pola
-        # i dodanie do listy glownej calej planszy - self.board
+        # Stworzenie prawidlowej klasy dla kazdego pola i dodanie do listy calej planszy
         for y in range(self._row_count):
             self._board.append([])
             for x in range(self._column_count):
-                if (x, y) in mines:
+                if TilePosition(x, y) in mines:
                     mine_tile = MineTile(x, y)
                     self._board[y].append(mine_tile)
                     self._all_mines.add(mine_tile)
@@ -58,9 +62,9 @@ class Board:
 
         self._is_generated = True
 
-    def _get_neighbors(self, x: int, y: int) -> Set[Tuple[int, int]]:
+    def _get_neighbors(self, x: int, y: int) -> Set[TilePosition]:
         # Przejscie po kazdym polu do okola podanych koordynatow i zwrocenie ich jesli nie sa poza wymiarami planszy
-        neighbors: Set[Tuple[int, int]] = set()
+        neighbors: Set[TilePosition] = set()
         for row in range(y - 1, y + 2):
             for column in range(x - 1, x + 2):
                 if (
@@ -68,25 +72,22 @@ class Board:
                     and 0 <= row <= self._row_count - 1
                     and not (row == y and column == x)
                 ):
-                    neighbors.add((column, row))
+                    neighbors.add(TilePosition(column, row))
 
         return neighbors
 
     def _get_neighbors_tiles(self, tile: Tile) -> Set[Tile]:
-        neighbors: Set[Tuple[int, int]] = self._get_neighbors(tile.x, tile.y)
-
-        return {self._board[y][x] for x, y in neighbors}
+        return {
+            self._board[pos.y][pos.x] for pos in self._get_neighbors(tile.x, tile.y)
+        }
 
     def handle_click(self, clicked_tile: TilePosition) -> Set[Tile]:
-        """
-        Zwraca pola do odkrycia oraz czy gracz przegral (kliknal na mine)
-        """
+        """Zwraca pola do odkrycia"""
 
         # Jezeli gra jest just skonczona, nie wykonuj tej funkcji
-        if self._state != GameState.ONGOING:
+        if self._game_state != GameState.ONGOING:
             return set()
 
-        # Jesli plansza nie jest jeszcze wygenerowana (pierwszy ruch gracza) to wygeneruj
         if not self._is_generated:
             self._generate_board(clicked_tile)
 
@@ -96,9 +97,9 @@ class Board:
         if tile.is_flagged or tile.is_revealed:
             return set()
 
-        revealed_tiles = self._reveal_tile(tile)
+        revealed_tiles: Set[Tile] = self._reveal_tile(tile)
         if self._check_win():
-            self._state = GameState.WON
+            self._game_state = GameState.WON
 
         return revealed_tiles
 
@@ -112,7 +113,7 @@ class Board:
 
         revealed_tiles: Set[Tile] = {tile}
         if isinstance(tile, MineTile):
-            self._state = GameState.LOST
+            self._game_state = GameState.LOST
         elif isinstance(tile, EmptyTile):
             for neighbor in self._get_neighbors_tiles(tile):
                 if not neighbor.is_revealed:
@@ -122,13 +123,12 @@ class Board:
 
     def toggle_flag(self, clicked_tile: TilePosition) -> Optional[bool]:
         # Jezeli gra jest just skonczona, nie wykonuj tej funkcji
-        if self._state != GameState.ONGOING:
+        if self._game_state != GameState.ONGOING:
             return
 
-        # nie powinno to byc mozliwe zeby ta metoda zostala wywolana przed wygenerowaniem planszy
         assert self._is_generated, "Right click request without board generated"
 
-        tile = self._board[clicked_tile.y][clicked_tile.x]
+        tile: Tile = self._board[clicked_tile.y][clicked_tile.x]
         tile.toggle_flag()
 
         if tile.is_flagged:
@@ -149,17 +149,14 @@ class Board:
 
     @property
     def is_generated(self) -> bool:
-        """Pozwala odczytac is_generated normalnie ale nie zmienic"""
         return self._is_generated
 
     @property
     def state(self) -> GameState:
-        """Pozwala odczytac state normalnie ale nie zmienic"""
-        return self._state
+        return self._game_state
 
     @property
     def all_mines(self) -> Set[MineTile]:
-        """Pozwala odczytac all_mines normalnie ale nie zmienic"""
         return self._all_mines
 
     @property

@@ -35,17 +35,14 @@ class Tile(ABC):
 
     @property
     def x(self) -> int:
-        """Pozwala odczytac x normalnie ale nie zmienic"""
         return self._x
 
     @property
     def y(self) -> int:
-        """Pozwala odczytac y normalnie ale nie zmienic"""
         return self._y
 
     @property
     def is_revealed(self) -> int:
-        """Pozwala odczytac is_revealed normalnie ale nie zmienic"""
         return self._is_revealed
 
 

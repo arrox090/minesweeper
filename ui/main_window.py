@@ -1,11 +1,10 @@
-from PySide6.QtGui import QFont, Qt
+from PySide6.QtGui import QCloseEvent, QResizeEvent, Qt
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QPushButton,
     QStackedWidget,
     QVBoxLayout,
     QLabel,
-    QLayout,
     QMainWindow,
     QWidget,
 )
@@ -15,29 +14,34 @@ from ui.game_view import GameView
 from ui.menu_view import MenuView
 from core.leaderboard import Leaderboard
 from typing import Optional
-from ui.styles import MAIN_QSS
+from ui.styles import BASE_WINDOW_WIDTH, MAIN_QSS
 
 
 class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
+
         self._leaderboard = Leaderboard()
+
+        self._setup_ui()
+
+    def _setup_ui(self) -> None:
         self.setStyleSheet(MAIN_QSS)
 
         main_view = QWidget()
         main_layout = QVBoxLayout(main_view)
 
+        # HEADER
         header_layout = QHBoxLayout()
         header_layout.setContentsMargins(10, 5, 10, 5)
-        
-        # Spacer to balance the quit button and center the title
+
         header_spacer = QWidget()
         header_spacer.setFixedSize(40, 40)
         header_layout.addWidget(header_spacer)
 
-        title = QLabel("MineSweeper", alignment=Qt.AlignmentFlag.AlignCenter)
-        title.setObjectName("TitleLabel")
-        header_layout.addWidget(title, stretch=1)
+        self._title = QLabel("MineSweeper", alignment=Qt.AlignmentFlag.AlignCenter)
+        self._title.setObjectName("TitleLabel")
+        header_layout.addWidget(self._title, stretch=1)
 
         quit_button = QPushButton("✕")
         quit_button.setObjectName("QuitButton")
@@ -47,17 +51,18 @@ class MainWindow(QMainWindow):
 
         main_layout.addLayout(header_layout)
 
+        # BODY
+        self._stacked_view = QStackedWidget()
+
         self._menu_view = MenuView(self._leaderboard)
         self._menu_view.start_game_requested.connect(self._start_game)
-        self._game_view: Optional[GameView] = None
-        self._stacked_view = QStackedWidget()
         self._stacked_view.addWidget(self._menu_view)
 
+        self._game_view: Optional[GameView] = None
+
         main_layout.addWidget(self._stacked_view)
-        # Removed SetFixedSize to allow window resizing
 
         self.setCentralWidget(main_view)
-        self.resize(1100, 800)
 
     def _start_game(
         self,
@@ -67,7 +72,7 @@ class MainWindow(QMainWindow):
         advanced_ai: bool,
     ) -> None:
         assert self._game_view is None, (
-            "Have game view but should be deleted, as in menu right now"
+            "Game view is not None, but should be deleted, as in menu right now"
         )
 
         difficulty_board_config: BoardConfig = BOARD_CONFIG_MAP[difficulty]
@@ -96,15 +101,16 @@ class MainWindow(QMainWindow):
 
         self._menu_view.refresh_ui()
 
-    def resizeEvent(self, event):
-        """Scale the main title proportionally with window width."""
-        base_width = 1200
-        scale = self.width() / base_width
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        """Nadpisanie funkcji skalowania, aby tytul sie powiekszal wraz ze zwiekszeniem okna"""
+        scale: float = self.width() / BASE_WINDOW_WIDTH
         scale = max(0.9, min(scale, 1.4))
 
-        # Target the TitleLabel by object name
-        title = self.findChild(QLabel, "TitleLabel")
-        if title:
-            title.setStyleSheet(f"font-size: {int(52 * scale)}px;")
+        self._title.setStyleSheet(f"font-size: {int(52 * scale)}px;")
 
         super().resizeEvent(event)
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        if self._game_view is not None:
+            self._game_view.kill_ai_thread()
+        event.accept()

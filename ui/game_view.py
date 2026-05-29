@@ -1,8 +1,10 @@
+from collections.abc import Callable, Set
 from PySide6.QtWidgets import (
     QApplication,
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QLayoutItem,
     QMessageBox,
     QPushButton,
     QSizePolicy,
@@ -17,7 +19,7 @@ from typing import List, Optional
 from core.board import Board
 from core.ai import MinesweeperAI
 from core.constants import Difficulty, GameState
-from ui.styles import TILE_STYLES, get_number_style, get_probability_style, COLORS
+from ui.styles import TILE_STYLES, get_number_style, get_probability_style
 
 
 class AIWorker(QObject):
@@ -39,27 +41,27 @@ class MineButton(QPushButton):
         super().__init__()
         self._tile_position = TilePosition(tile_x, tile_y)
 
-        # Wymuszenie idealnego kwadratu dla przycisku
-        # TODO: set fixed ration instead of size somehow?
         self.setMinimumSize(QSize(20, 20))
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setStyleSheet(TILE_STYLES["HiddenTile"])
 
+    # Wymusza kwadrat
     def heightForWidth(self, width: int) -> int:
         return width
 
+    # Podstawowy rozmiar
     def sizeHint(self) -> QSize:
         return QSize(40, 40)
 
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.RightButton:
             self.right_clicked.emit()
-        elif event.button() == Qt.MouseButton.LeftButton:
+        else:
             super().mousePressEvent(event)
 
-    def set_probability(self, prob: float) -> None:
-        self.setText(f"{int(prob * 100)}%")
-        self.setStyleSheet(get_probability_style(prob))
+    def set_probability(self, probability: float) -> None:
+        self.setText(f"{probability:.0%}")
+        self.setStyleSheet(get_probability_style(probability))
 
     def reset_visuals(self, is_flagged: bool = False) -> None:
         if is_flagged:
@@ -95,7 +97,7 @@ class GameView(QWidget):
         self._mine_count: int = mine_count
         self._player_name: str = player_name or "Unknown"
 
-        self._elapsed_time = 0
+        self._elapsed_time_seconds: int = 0
         self._timer = QTimer()
         self._timer.timeout.connect(self._update_time)
 
@@ -110,7 +112,6 @@ class GameView(QWidget):
         self._tile_buttons: List[List[MineButton]] = []
 
         self._setup_ui()
-
         self._start_game()
 
     def _setup_ui(self) -> None:
@@ -118,21 +119,21 @@ class GameView(QWidget):
         main_layout.setStretch(0, 4)
         main_layout.setStretch(1, 1)
 
-        # LEFT
         gameplay_view = QWidget()
         gameplay_layout = QVBoxLayout(gameplay_view)
 
+        # BOARD
         self._game_board_layout = QGridLayout()
         self._game_board_layout.setHorizontalSpacing(1)
         self._game_board_layout.setVerticalSpacing(1)
 
-        # Container to center the grid and allow it to expand
         board_container = QWidget()
         board_container.setLayout(self._game_board_layout)
         gameplay_layout.addWidget(
             board_container, alignment=Qt.AlignmentFlag.AlignCenter
         )
 
+        # UTILITY
         utility_layout = QHBoxLayout()
 
         ai_safe_move_button = QPushButton("AI Safe Move")
@@ -155,7 +156,7 @@ class GameView(QWidget):
 
         gameplay_layout.addLayout(utility_layout)
 
-        # RIGHT
+        # DASHBOARD
         dashboard_view = QWidget()
         dashboard_layout = QVBoxLayout(dashboard_view)
         dashboard_layout.setContentsMargins(10, 20, 10, 10)
@@ -180,7 +181,13 @@ class GameView(QWidget):
         dashboard_layout.addWidget(self._mines_left_label)
 
         self._restart_button = QPushButton("Restart")
-        self._restart_button.clicked.connect(self._restart_game_confirm)
+        self._restart_button.clicked.connect(
+            lambda: self._confirm_action(
+                "Restart Game",
+                "Are you sure you want to go restart? Your game progress will be lost",
+                self._restart_game,
+            )
+        )
         dashboard_layout.addWidget(self._restart_button)
         self._restart_button.setDisabled(True)
 
@@ -188,7 +195,6 @@ class GameView(QWidget):
         menu_button.clicked.connect(self._return_to_menu)
         dashboard_layout.addWidget(menu_button)
 
-        # Spacer at the bottom keeps everything above it pushed to the top
         dashboard_layout.addStretch(1)
 
         main_layout.addWidget(gameplay_view, stretch=4)
@@ -198,26 +204,18 @@ class GameView(QWidget):
         if self._board is not None and not self._board.is_generated:
             self.return_to_menu_requested.emit()
         else:
-            dialog = QMessageBox(self)
-            dialog.setWindowTitle("Return To Menu")
-            dialog.setText(
-                "Are you sure you want to go back to menu? Your game progress will be lost"
+            self._confirm_action(
+                "Return To Menu",
+                "Are you sure you want to go back to menu? Your game progress will be lost",
+                self.return_to_menu_requested.emit,
             )
 
-            yes_button = dialog.addButton("Yes", QMessageBox.ButtonRole.AcceptRole)
-            dialog.addButton("No", QMessageBox.ButtonRole.RejectRole)
-
-            dialog.exec()
-
-            if dialog.clickedButton() == yes_button:
-                self.return_to_menu_requested.emit()
-
-    def _restart_game_confirm(self) -> None:
+    def _confirm_action(
+        self, title: str, text: str, function: Callable[[], None]
+    ) -> None:
         dialog = QMessageBox(self)
-        dialog.setWindowTitle("Restart Game")
-        dialog.setText(
-            "Are you sure you want to go restart? Your game progress will be lost"
-        )
+        dialog.setWindowTitle(title)
+        dialog.setText(text)
 
         yes_button = dialog.addButton("Yes", QMessageBox.ButtonRole.AcceptRole)
         dialog.addButton("No", QMessageBox.ButtonRole.RejectRole)
@@ -225,16 +223,15 @@ class GameView(QWidget):
         dialog.exec()
 
         if dialog.clickedButton() == yes_button:
-            self._restart_game()
+            function()
 
     def _update_time(self) -> None:
-        self._elapsed_time += 1
+        self._elapsed_time_seconds += 1
         self._time_elapsed_label.setText(
-            f"Time Elapsed: {self._elapsed_time // 60}:{self._elapsed_time % 60:02d}"
+            f"Time Elapsed: {self._elapsed_time_seconds // 60}:{self._elapsed_time_seconds % 60:02d}"
         )
 
     def _start_game(self) -> None:
-        """Buduje nowa plansze i interfejs."""
         self._board = Board(self._row_count, self._column_count, self._mine_count)
         self._ai = MinesweeperAI(
             self._row_count, self._column_count, self._mine_count, self._advanced_ai
@@ -257,13 +254,13 @@ class GameView(QWidget):
 
         self._tile_buttons.clear()
 
-        self._elapsed_time = 0
+        self._elapsed_time_seconds = 0
         self._time_elapsed_label.setText("Time Elapsed: 0:00")
 
         self._mines_left_label.setText(f"Mines Left: {self._mine_count}")
 
         while self._game_board_layout.count():
-            item = self._game_board_layout.takeAt(0)
+            item: Optional[QLayoutItem] = self._game_board_layout.takeAt(0)
             widget = item.widget()  # type: ignore
             if widget is not None:
                 widget.deleteLater()
@@ -275,10 +272,6 @@ class GameView(QWidget):
 
         self._timer.stop()
 
-        if self._board.state == GameState.LOST:
-            for mine in self._board.all_mines:
-                self._reveal_tile_visually(mine)
-
         dialog = QMessageBox(self)
         dialog.setWindowTitle("Game Over")
 
@@ -287,20 +280,23 @@ class GameView(QWidget):
                 self._show_flag(mine)
                 self._mines_left_label.setText("Mines Left: 0")
 
-            dialog.setText("Congratulations! You cleared the minefield!")
+            dialog.setText("You Won!")
             self._leaderboard.add_entry(
                 self._difficulty,
                 LeaderboardEntry(
-                    self._player_name, self._mine_count, self._elapsed_time
+                    self._player_name, self._mine_count, self._elapsed_time_seconds
                 ),
             )
         else:
-            dialog.setText("Boom! You hit a mine.")
+            for mine in self._board.all_mines:
+                self._reveal_tile_visually(mine)
+
+            dialog.setText("You Lost")
 
         play_again_button = dialog.addButton(
             "Play Again", QMessageBox.ButtonRole.AcceptRole
         )
-        return_to_menu = dialog.addButton("Menu", QMessageBox.ButtonRole.AcceptRole)
+        return_to_menu = dialog.addButton("Menu", QMessageBox.ButtonRole.ActionRole)
         dialog.addButton("Exit", QMessageBox.ButtonRole.RejectRole)
 
         dialog.exec()
@@ -326,17 +322,9 @@ class GameView(QWidget):
             self._timer.start(1000)
             self._restart_button.setEnabled(True)
 
-        tiles_to_reveal = self._board.handle_click(button.tile_position)
+        tiles_to_reveal: Set[Tile] = self._board.handle_click(button.tile_position)
 
-        if (
-            self._advanced_ai
-            and self._ai_thread is not None
-            and isValid(self._ai_thread)
-            and self._ai_thread.isRunning()
-        ):
-            self._ai.request_probability_calculations_stop()
-            self._ai_thread.quit()
-            self._ai_thread.wait()
+        self.kill_ai_thread()
 
         for tile in tiles_to_reveal:
             if isinstance(tile, NumberTile):
@@ -389,25 +377,26 @@ class GameView(QWidget):
             "AI Make Safe Move triggered without an active board"
         )
 
-        safe_move: Optional[TilePosition] = self._ai.get_safe()
-        if safe_move is not None:
-            self._tile_clicked(self._tile_buttons[safe_move.y][safe_move.x])
+        safe_tile: Optional[TilePosition] = self._ai.get_safe()
+        if safe_tile is not None:
+            self._tile_clicked(self._tile_buttons[safe_tile.y][safe_tile.x])
 
     def _ai_flag_mine(self) -> None:
         assert self._board is not None and self._ai is not None, (
             "AI Flag Mine triggered without an active board"
         )
+
         mine: Optional[TilePosition] = self._ai.get_mine(self._board.flagged_positions)
         if mine is not None:
             self._tile_right_clicked(self._tile_buttons[mine.y][mine.x])
 
     def _ai_toggle_probability_map(self) -> None:
-        if not self._probability_map_visible:
+        self._probability_map_visible = not self._probability_map_visible
+
+        if self._probability_map_visible:
             self._ai_show_probability_map()
         else:
             self._ai_hide_probability_map()
-
-        self._probability_map_visible = not self._probability_map_visible
 
     def _ai_show_probability_map(self) -> None:
         assert self._ai is not None, (
@@ -417,17 +406,17 @@ class GameView(QWidget):
         for row in self._tile_buttons:
             for button in row:
                 if button.isEnabled() and button.text() != "🚩":
-                    prob = 0.0
+                    probability: float = 0
                     if button.tile_position in self._ai.probability_map:
-                        prob = self._ai.probability_map[button.tile_position]
+                        probability = self._ai.probability_map[button.tile_position]
                     elif button.tile_position in self._ai.safes:
-                        prob = 0.0
+                        probability = 0
                     elif button.tile_position in self._ai.mines:
-                        prob = 1.0
+                        probability = 1
                     else:
-                        prob = self._ai.dark_tile_mine_probability
+                        probability = self._ai.dark_tile_mine_probability
 
-                    button.set_probability(prob)
+                    button.set_probability(probability)
 
     def _ai_hide_probability_map(self) -> None:
         for row in self._tile_buttons:
@@ -438,6 +427,7 @@ class GameView(QWidget):
     def _on_ai_probability_calculation_finish(self) -> None:
         if self._probability_map_visible:
             self._ai_show_probability_map()
+
         self._ai_toggle_probability_map_button.setDisabled(False)
 
     def _ai_calculate_probability_map(self) -> None:
@@ -456,7 +446,15 @@ class GameView(QWidget):
         self._ai_thread.finished.connect(self._ai_thread.deleteLater)
 
         self._ai_thread.start()
-        self._ai_worker.finished.connect(self._ai_worker.deleteLater)
-        self._ai_thread.finished.connect(self._ai_thread.deleteLater)
 
-        self._ai_thread.start()
+    def kill_ai_thread(self) -> None:
+        if (
+            self._ai is not None
+            and self._advanced_ai
+            and self._ai_thread is not None
+            and isValid(self._ai_thread)
+            and self._ai_thread.isRunning()
+        ):
+            self._ai.request_probability_calculations_stop()
+            self._ai_thread.quit()
+            self._ai_thread.wait()
