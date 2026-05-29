@@ -2,6 +2,7 @@ from collections import defaultdict
 from core.constants import TileType
 from core.tiles import TilePosition
 from typing import Set, List, Optional, Dict
+import math
 
 
 class Sentence:
@@ -66,6 +67,7 @@ class MinesweeperAI:
 
         # Zaawansowane AI
         self._total_mines: int = total_mines
+        self._total_mines_left: int = total_mines
         self._total_frontier_mines: int = 0
         self._total_valid_mine_placements: int = 0
         self._tile_possible_mines: Dict[TilePosition, int] = {}
@@ -203,10 +205,14 @@ class MinesweeperAI:
 
         for sentence in self._knowledge:
             for tile in sentence.tiles:
-                if tile not in self._revealed_tiles:
-                    neighboring_unrevealed_tiles.add(tile)
+                neighboring_unrevealed_tiles.add(tile)
 
-        return neighboring_unrevealed_tiles
+        return (
+            neighboring_unrevealed_tiles
+            - self._mines
+            - self._safes
+            - self._revealed_tiles
+        )
 
     def _get_dark_tiles(self) -> Set[TilePosition]:
         all_tiles: Set[TilePosition] = {
@@ -228,11 +234,12 @@ class MinesweeperAI:
                 frontier_avg_mines = (
                     self._total_frontier_mines / self._total_valid_mine_placements
                 )
-            self._dark_tile_mine_probability = round(
+            val: float = round(
                 (self._total_mines - len(self._mines) - frontier_avg_mines)
                 / len(dark_tiles),
                 2,
             )
+            self._dark_tile_mine_probability = max(0, val)
 
     def calculate_probabilities(self) -> None:
         self._frontier: List[TilePosition] = list(self._get_frontier())
@@ -255,6 +262,7 @@ class MinesweeperAI:
 
         self._tile_possible_mines = {tile: 0 for tile in self._frontier}
 
+        self._total_mines_left = self._total_mines - len(self._mines)
         self._backtrack(0, {})
 
         self._probability_map = {}
@@ -275,11 +283,24 @@ class MinesweeperAI:
         if self._probability_calculations_stop_requested:
             return
 
-        # Dostalismy poprawne mozliwe ustawienie
         if tile_index == len(self._frontier):
-            for tile, tile_type in tile_status_map.items():
-                self._tile_possible_mines[tile] += tile_type.value
-            self._total_valid_mine_placements += 1
+            mines_counted: int = sum(
+                tile_type.value for tile_type in tile_status_map.values()
+            )
+            total_dark_tiles: int = len(self._get_dark_tiles())
+
+            if (
+                mines_counted <= self._total_mines_left
+                and total_dark_tiles >= self._total_mines_left - mines_counted
+            ):
+                mines_in_dark: int = self._total_mines_left - mines_counted
+                # mines_in_dark PO total_dark_tiles
+                ways: int = math.comb(total_dark_tiles, mines_in_dark)
+
+                for tile, tile_type in tile_status_map.items():
+                    self._tile_possible_mines[tile] += tile_type.value * ways
+
+                self._total_valid_mine_placements += ways
             return
 
         tile: TilePosition = self._frontier[tile_index]

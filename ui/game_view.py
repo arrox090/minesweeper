@@ -411,12 +411,12 @@ class GameView(QWidget):
             for button in row:
                 if button.isEnabled() and button.text() != "🚩":
                     probability: float = 0
-                    if button.tile_position in self._ai.probability_map:
-                        probability = self._ai.probability_map[button.tile_position]
-                    elif button.tile_position in self._ai.safes:
+                    if button.tile_position in self._ai.safes:
                         probability = 0
                     elif button.tile_position in self._ai.mines:
                         probability = 1
+                    elif button.tile_position in self._ai.probability_map:
+                        probability = self._ai.probability_map[button.tile_position]
                     else:
                         probability = self._ai.dark_tile_mine_probability
 
