@@ -294,6 +294,7 @@ class MinesweeperAI:
                 and total_dark_tiles >= self._total_mines_left - mines_counted
             ):
                 mines_in_dark: int = self._total_mines_left - mines_counted
+
                 # mines_in_dark PO total_dark_tiles
                 ways: int = math.comb(total_dark_tiles, mines_in_dark)
 

@@ -18,14 +18,6 @@ COLORS: Dict[str, str] = {
     "empty": "#bac2de",
 }
 
-TILE_STYLES: Dict[str, str] = {
-    "EmptyTile": f"background-color: {COLORS['surface_alt']}; border: 1px solid {COLORS['border']}; border-radius: 4px;",
-    "NumberTile": f"background-color: {COLORS['surface']}; border: 1px solid {COLORS['border']}; border-radius: 4px;",
-    "MineTile": f"background-color: {COLORS['danger']}; color: {COLORS['background']}; border-radius: 4px;",
-    "HiddenTile": f"background-color: {COLORS['surface']}; border: 2px outset {COLORS['border']}; border-radius: 4px;",
-    "FlaggedTile": f"background-color: {COLORS['surface']}; border: 2px outset {COLORS['border']}; border-radius: 4px; color: {COLORS['danger']};",
-}
-
 NUMBER_COLORS: Dict[int, str] = {
     1: "#89b4fa",  # Blue
     2: "#a6e3a1",  # Green
@@ -38,37 +30,35 @@ NUMBER_COLORS: Dict[int, str] = {
 }
 
 
-def get_number_style(number: int) -> str:
-    color: str = NUMBER_COLORS.get(number, COLORS["text"])
-    return f"{TILE_STYLES['NumberTile']} color: {color};"
+def get_number_color_style(number: int) -> str:
+    return f"color: {NUMBER_COLORS.get(number, COLORS['text'])};"
 
 
-def get_probability_color(probability: float) -> str:
+def get_probability_color_style(probability: float) -> str:
     """Zwraca kod koloru hex na podstawie prawdopodobieństwa (0.0 do 1.0)."""
     # Green -> Yellow -> Orange -> Red
+    color: str = ""
+
     if probability <= 0:
-        return COLORS["success"]
-    if probability >= 1:
-        return COLORS["danger"]
+        color = COLORS["success"]
+    elif probability >= 1:
+        color = COLORS["danger"]
 
-    if probability < 0.5:
-        # Green to Yellow (0 do 0.5)
-        r = int(166 + (249 - 166) * (probability * 2))
-        g = int(227 + (226 - 227) * (probability * 2))
-        b = int(161 + (175 - 161) * (probability * 2))
     else:
-        # Yellow to Red (0.5 do 1.0)
-        adjusted_prob: float = (probability - 0.5) * 2
-        r = int(249 + (243 - 249) * adjusted_prob)
-        g = int(226 + (139 - 226) * adjusted_prob)
-        b = int(175 + (168 - 175) * adjusted_prob)
+        if probability < 0.5:
+            # Green to Yellow (0 do 0.5)
+            r = int(166 + (249 - 166) * (probability * 2))
+            g = int(227 + (226 - 227) * (probability * 2))
+            b = int(161 + (175 - 161) * (probability * 2))
+        else:
+            # Yellow to Red (0.5 do 1.0)
+            adjusted_prob: float = (probability - 0.5) * 2
+            r = int(249 + (243 - 249) * adjusted_prob)
+            g = int(226 + (139 - 226) * adjusted_prob)
+            b = int(175 + (168 - 175) * adjusted_prob)
+        color = f"#{r:02x}{g:02x}{b:02x}"
 
-    return f"#{r:02x}{g:02x}{b:02x}"
-
-
-def get_probability_style(probability: float) -> str:
-    color: str = get_probability_color(probability)
-    return f"background-color: {COLORS['surface']}; color: {color}; border: 1px solid {color}; border-radius: 4px;"
+    return f"color: {color};"
 
 
 MAIN_QSS = f"""
@@ -85,28 +75,9 @@ QPushButton {{
     font-weight: bold;
 }}
 
-QPushButton:checked {{
-    background-color: {COLORS["accent"]};
-    color: {COLORS["background"]};
-    border-color: {COLORS["accent_hover"]};
-}}
-
-TileButton {{
-    padding: 0px;
-    margin: 0px;
-    font-size: 14px;
-    font-weight: 900;
-}}
-TileButton[is_percentage="true"] {{ font-size: 8px; }}
-
 QPushButton:hover {{
     background-color: {COLORS["surface_alt"]};
     border-color: {COLORS["accent"]};
-}}
-
-QPushButton:checked:hover {{
-    background-color: {COLORS["accent_hover"]};
-    border-color: {COLORS["accent_hover"]};
 }}
 
 QPushButton:pressed {{
@@ -118,6 +89,84 @@ QPushButton:disabled {{
     background-color: {COLORS["background"]};
     color: {COLORS["text_muted"]};
     border-color: {COLORS["surface"]};
+}}
+
+QPushButton:checked {{
+    background-color: {COLORS["accent"]};
+    color: {COLORS["background"]};
+    border-color: {COLORS["accent_hover"]};
+}}
+
+QPushButton:checked:hover {{
+    background-color: {COLORS["accent_hover"]};
+    border-color: {COLORS["accent_hover"]};
+}}
+
+TileButton {{
+    padding: 0px;
+    margin: 0px;
+    font-size: 14px;
+    font-weight: 900;
+}}
+
+TileButton[type="Hidden"] {{
+    background-color: {COLORS["surface"]}; 
+    border: 2px outset {COLORS["border"]}; 
+    border-radius: 4px;
+}}
+
+TileButton[type="Hidden"]:hover {{
+    background-color: {COLORS["surface_alt"]};
+    border: 2px outset {COLORS["accent"]};
+}}
+
+TileButton[type="Flagged"] {{
+    background-color: {COLORS["surface"]}; 
+    border: 2px outset {COLORS["border"]}; 
+    border-radius: 4px;
+    color: {COLORS["danger"]};
+}}
+
+TileButton[type="Flagged"]:hover {{
+    background-color: {COLORS["surface_alt"]};
+    border: 2px outset {COLORS["accent"]};
+}}
+
+TileButton[type="Flagged"]:pressed {{
+    background-color: {COLORS["surface"]};
+    border: 2px outset {COLORS["border"]};
+}}
+
+TileButton[type="Flagged"]:hover:pressed {{
+    background-color: {COLORS["surface_alt"]};
+    border: 2px outset {COLORS["accent"]};
+}}
+
+TileButton[type="Empty"], TileButton[type="Empty"]:disabled {{
+    background-color: {COLORS["surface_alt"]}; 
+    border: 1px solid {COLORS["border"]}; 
+    border-radius: 4px;
+}}
+
+TileButton[type="Number"], TileButton[type="Number"]:disabled {{
+    background-color: {COLORS["surface"]}; 
+    border: 1px solid {COLORS["border"]}; 
+    border-radius: 4px;
+}}
+
+TileButton[type="Mine"], TileButton[type="Mine"]:disabled {{
+    background-color: {COLORS["danger"]}; 
+    border: 1px solid {COLORS["danger"]};
+    border-radius: 4px;
+    color: {COLORS["background"]};
+}}
+
+TileButton[is_percentage="true"] {{
+    font-size: 8px; 
+}}
+
+TileButton[is_highlighted="true"], TileButton[is_highlighted="true"]:disabled {{
+    border: 2px solid {COLORS["success"]};
 }}
 
 QLineEdit {{

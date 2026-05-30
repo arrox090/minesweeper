@@ -20,7 +20,7 @@ from typing import List, Optional
 from core.board import Board
 from core.ai import MinesweeperAI
 from core.constants import Difficulty, GameState
-from ui.styles import TILE_STYLES, get_number_style, get_probability_style
+from ui.styles import get_number_color_style, get_probability_color_style
 
 
 class AIWorker(QObject):
@@ -41,22 +41,46 @@ class TileButton(QPushButton):
     def __init__(self, tile_x: int, tile_y: int) -> None:
         super().__init__()
         self._tile_position = TilePosition(tile_x, tile_y)
+        self._current_probability: Optional[float] = None
 
-        self.setStyleSheet(TILE_STYLES["HiddenTile"])
+        self.setProperty("type", "Hidden")
 
-    def set_probability(self, probability: float) -> None:
-        self.setProperty("is_percentage", True)
-        self.setText(f"{probability:.0%}")
-        self.setStyleSheet(get_probability_style(probability))
+    def set_probability(self, probability: Optional[float]) -> None:
+        self._current_probability = probability
+        self._refresh_visuals()
 
     def reset_visuals(self, is_flagged: bool = False) -> None:
         self.setProperty("is_percentage", False)
+
         if is_flagged:
             self.setText("🚩")
-            self.setStyleSheet(TILE_STYLES["FlaggedTile"])
+            self.setProperty("type", "Flagged")
         else:
-            self.setText("")
-            self.setStyleSheet(TILE_STYLES["HiddenTile"])
+            self.setProperty("type", "Hidden")
+            self._refresh_visuals(clear_text=True)
+        self.style().polish(self)
+
+    def _refresh_visuals(self, clear_text: bool = False) -> None:
+        is_hidden: bool = self.property("type") == "Hidden"
+        if is_hidden and self._current_probability is not None:
+            self.setProperty("is_percentage", True)
+            self.setText(f"{self._current_probability:.0%}")
+            self.setStyleSheet(get_probability_color_style(self._current_probability))
+        else:
+            self.setProperty("is_percentage", False)
+            if clear_text:
+                self.setText("")
+            self.setStyleSheet("")
+        self.style().polish(self)
+
+    def pulse(self) -> None:
+        self.setProperty("is_highlighted", True)
+        self.style().polish(self)
+        QTimer.singleShot(1000, self._stop_pulse)
+
+    def _stop_pulse(self) -> None:
+        self.setProperty("is_highlighted", False)
+        self.style().polish(self)
 
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.RightButton:
@@ -317,10 +341,6 @@ class GameView(QWidget):
             "Left-click triggered without an active board"
         )
 
-        if self._advanced_ai:
-            self._ai_hide_probability_map()
-            self._ai_toggle_probability_map_button.setDisabled(True)
-
         if not self._board.is_generated:
             # 1000ms -> 1s
             self._timer.start(1000)
@@ -328,7 +348,10 @@ class GameView(QWidget):
 
         tiles_to_reveal: Set[Tile] = self._board.handle_click(button.tile_position)
 
-        self.kill_ai_thread()
+        if tiles_to_reveal and self._advanced_ai:
+            self._ai_hide_probability_map()
+            self._ai_toggle_probability_map_button.setDisabled(True)
+            self.kill_ai_thread()
 
         for tile in tiles_to_reveal:
             if isinstance(tile, NumberTile):
@@ -337,7 +360,7 @@ class GameView(QWidget):
                 self._ai.add_knowledge(TilePosition(tile.x, tile.y), 0)
             self._reveal_tile_visually(tile)
 
-        if self._advanced_ai:
+        if tiles_to_reveal and self._advanced_ai:
             self._ai_calculate_probability_map()
 
         if self._board.state != GameState.ONGOING:
@@ -366,14 +389,16 @@ class GameView(QWidget):
 
     def _reveal_tile_visually(self, tile: Tile) -> None:
         button = self._tile_buttons[tile.y][tile.x]
-        button.setChecked(True)
         button.setEnabled(False)
+        button.setChecked(True)
 
         if isinstance(tile, NumberTile):
-            button.setStyleSheet(get_number_style(tile.value))
+            button.setProperty("type", "Number")
+            button.setStyleSheet(get_number_color_style(tile.value))
         else:
-            button.setStyleSheet(TILE_STYLES.get(type(tile).__name__, ""))
+            button.setProperty("type", type(tile).__name__.removesuffix("Tile"))
 
+        button.style().polish(button)
         button.setText(tile.get_display_value())
 
     def _ai_make_safe_move(self) -> None:
@@ -383,7 +408,9 @@ class GameView(QWidget):
 
         safe_tile: Optional[TilePosition] = self._ai.get_safe()
         if safe_tile is not None:
-            self._tile_clicked(self._tile_buttons[safe_tile.y][safe_tile.x])
+            button = self._tile_buttons[safe_tile.y][safe_tile.x]
+            self._tile_clicked(button)
+            button.pulse()
 
     def _ai_flag_mine(self) -> None:
         assert self._board is not None and self._ai is not None, (
@@ -409,7 +436,7 @@ class GameView(QWidget):
 
         for row in self._tile_buttons:
             for button in row:
-                if button.isEnabled() and button.text() != "🚩":
+                if button.isEnabled():
                     probability: float = 0
                     if button.tile_position in self._ai.safes:
                         probability = 0
@@ -426,6 +453,7 @@ class GameView(QWidget):
         for row in self._tile_buttons:
             for button in row:
                 if button.isEnabled():
+                    button.set_probability(None)
                     button.reset_visuals(button.text() == "🚩")
 
     def _on_ai_probability_calculation_finish(self) -> None:
