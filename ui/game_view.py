@@ -1,4 +1,6 @@
-from collections.abc import Callable, Set
+from collections.abc import Callable
+
+from PySide6.QtCore import QObject, QRect, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import (
     QApplication,
@@ -12,14 +14,13 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from PySide6.QtCore import QObject, QRect, QThread, QTimer, Qt, Signal
 from shiboken6 import isValid
+
+from core.ai import MinesweeperAI
+from core.board import Board
+from core.constants import Difficulty, GameState
 from core.leaderboard import Leaderboard, LeaderboardEntry
 from core.tiles import EmptyTile, MineTile, NumberTile, Tile, TilePosition
-from typing import List, Optional
-from core.board import Board
-from core.ai import MinesweeperAI
-from core.constants import Difficulty, GameState
 from ui.styles import get_number_color_style, get_probability_color_style
 
 
@@ -41,11 +42,11 @@ class TileButton(QPushButton):
     def __init__(self, tile_x: int, tile_y: int) -> None:
         super().__init__()
         self._tile_position = TilePosition(tile_x, tile_y)
-        self._current_probability: Optional[float] = None
+        self._current_probability: float | None = None
 
         self.setProperty("type", "Hidden")
 
-    def set_probability(self, probability: Optional[float]) -> None:
+    def set_probability(self, probability: float | None) -> None:
         self._current_probability = probability
         self._refresh_visuals()
 
@@ -118,15 +119,15 @@ class GameView(QWidget):
         self._timer = QTimer()
         self._timer.timeout.connect(self._update_time)
 
-        self._board: Optional[Board] = None
-        self._ai: Optional[MinesweeperAI] = None
-        self._ai_thread: Optional[QThread] = None
-        self._ai_worker: Optional[AIWorker] = None
+        self._board: Board | None = None
+        self._ai: MinesweeperAI | None = None
+        self._ai_thread: QThread | None = None
+        self._ai_worker: AIWorker | None = None
         self._probability_map_visible: bool = False
         self._advanced_ai: bool = advanced_ai
         self._leaderboard: Leaderboard = leaderboard
 
-        self._tile_buttons: List[List[TileButton]] = []
+        self._tile_buttons: list[list[TileButton]] = []
 
         self._setup_ui()
         self._start_game()
@@ -287,7 +288,7 @@ class GameView(QWidget):
         self._mines_left_label.setText(f"Mines Left: {self._mine_count}")
 
         while self._game_board_layout.count():
-            item: Optional[QLayoutItem] = self._game_board_layout.takeAt(0)
+            item: QLayoutItem | None = self._game_board_layout.takeAt(0)
             widget = item.widget()  # type: ignore
             if widget is not None:
                 widget.deleteLater()
@@ -346,7 +347,7 @@ class GameView(QWidget):
             self._timer.start(1000)
             self._restart_button.setEnabled(True)
 
-        tiles_to_reveal: Set[Tile] = self._board.handle_click(button.tile_position)
+        tiles_to_reveal: set[Tile] = self._board.handle_click(button.tile_position)
 
         if tiles_to_reveal and self._advanced_ai:
             self._ai_hide_probability_map()
@@ -372,7 +373,7 @@ class GameView(QWidget):
         if not self._board.is_generated:
             return
 
-        is_flagged: Optional[bool] = self._board.toggle_flag(button.tile_position)
+        is_flagged: bool | None = self._board.toggle_flag(button.tile_position)
         if is_flagged is None:
             print("Tried to toggle flag after game ended")
             return
@@ -406,7 +407,7 @@ class GameView(QWidget):
             "AI Make Safe Move triggered without an active board"
         )
 
-        safe_tile: Optional[TilePosition] = self._ai.get_safe()
+        safe_tile: TilePosition | None = self._ai.get_safe()
         if safe_tile is not None:
             button = self._tile_buttons[safe_tile.y][safe_tile.x]
             self._tile_clicked(button)
@@ -417,7 +418,7 @@ class GameView(QWidget):
             "AI Flag Mine triggered without an active board"
         )
 
-        mine: Optional[TilePosition] = self._ai.get_mine(self._board.flagged_positions)
+        mine: TilePosition | None = self._ai.get_mine(self._board.flagged_positions)
         if mine is not None:
             self._tile_right_clicked(self._tile_buttons[mine.y][mine.x])
 

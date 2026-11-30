@@ -1,6 +1,6 @@
 from enum import Enum, StrEnum
 from pathlib import Path
-from typing import Dict, NamedTuple
+from typing import NamedTuple
 
 
 class GameState(Enum):
@@ -24,7 +24,7 @@ class BoardConfig(NamedTuple):
     max_mine_count: int
 
 
-BOARD_CONFIG_MAP: Dict[Difficulty, BoardConfig] = {
+BOARD_CONFIG_MAP: dict[Difficulty, BoardConfig] = {
     Difficulty.BEGINNER: BoardConfig(
         row_count=9,
         column_count=9,

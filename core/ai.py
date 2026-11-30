@@ -1,12 +1,12 @@
+import math
 from collections import defaultdict
+
 from core.constants import TileType
 from core.tiles import TilePosition
-from typing import Set, List, Optional, Dict
-import math
 
 
 class Sentence:
-    def __init__(self, tiles: Set[TilePosition], mine_count: int) -> None:
+    def __init__(self, tiles: set[TilePosition], mine_count: int) -> None:
         self._tiles = tiles.copy()
         self._mine_count = mine_count
 
@@ -19,12 +19,12 @@ class Sentence:
         if tile in self._tiles:
             self._tiles.remove(tile)
 
-    def mines(self) -> Set[TilePosition]:
+    def mines(self) -> set[TilePosition]:
         if self._mine_count == len(self._tiles):
             return self._tiles.copy()
         return set()
 
-    def safes(self) -> Set[TilePosition]:
+    def safes(self) -> set[TilePosition]:
         if self._mine_count == 0:
             return self._tiles.copy()
         return set()
@@ -50,7 +50,7 @@ class Sentence:
         return f"Tiles: {self._tiles}\nMine Count: {self._mine_count}"
 
     @property
-    def tiles(self) -> Set[TilePosition]:
+    def tiles(self) -> set[TilePosition]:
         return self._tiles
 
     @property
@@ -70,25 +70,25 @@ class MinesweeperAI:
         self._total_mines_left: int = total_mines
         self._total_frontier_mines: int = 0
         self._total_valid_mine_placements: int = 0
-        self._tile_possible_mines: Dict[TilePosition, int] = {}
-        self._tile_sentence_map: Dict[TilePosition, List[Sentence]] = defaultdict(list)
+        self._tile_possible_mines: dict[TilePosition, int] = {}
+        self._tile_sentence_map: dict[TilePosition, list[Sentence]] = defaultdict(list)
         self._dark_tile_mine_probability: float = 0
-        self._probability_map: Dict[TilePosition, float] = {}
+        self._probability_map: dict[TilePosition, float] = {}
         self._probability_calculations_stop_requested: bool = False
         self._advanced_mode: bool = advanced_mode
 
-        self._revealed_tiles: Set[TilePosition] = set()
-        self._mines: Set[TilePosition] = set()
-        self._safes: Set[TilePosition] = set()
+        self._revealed_tiles: set[TilePosition] = set()
+        self._mines: set[TilePosition] = set()
+        self._safes: set[TilePosition] = set()
 
-        self._knowledge: List[Sentence] = []
+        self._knowledge: list[Sentence] = []
 
     # AI OPARTE NA LOGICE
     def add_knowledge(self, tile: TilePosition, neighboring_mine_count: int) -> None:
         self._mark_safe(tile)
         self._revealed_tiles.add(tile)
 
-        neighboring_tiles: Set[TilePosition] = set()
+        neighboring_tiles: set[TilePosition] = set()
         for y in range(tile.y - 1, tile.y + 2):
             for x in range(tile.x - 1, tile.x + 2):
                 if (
@@ -121,8 +121,8 @@ class MinesweeperAI:
                 sentence for sentence in self._knowledge if len(sentence.tiles) > 0
             ]
 
-            discovered_mines: Set[TilePosition] = set()
-            discovered_safes: Set[TilePosition] = set()
+            discovered_mines: set[TilePosition] = set()
+            discovered_safes: set[TilePosition] = set()
             for sentence in self._knowledge:
                 if mines := sentence.mines():
                     discovered_mines |= mines
@@ -175,7 +175,7 @@ class MinesweeperAI:
         for sentence in self._knowledge:
             sentence.mark_mine(tile)
 
-    def get_safe(self) -> Optional[TilePosition]:
+    def get_safe(self) -> TilePosition | None:
         for tile in self._safes:
             if tile not in self._revealed_tiles:
                 return tile
@@ -187,7 +187,7 @@ class MinesweeperAI:
 
         return None
 
-    def get_mine(self, flagged_tiles: Set[TilePosition]) -> Optional[TilePosition]:
+    def get_mine(self, flagged_tiles: set[TilePosition]) -> TilePosition | None:
         for tile in self._mines:
             if tile not in flagged_tiles:
                 return tile
@@ -200,8 +200,8 @@ class MinesweeperAI:
         return None
 
     # AI OPARTE NA PRAWDOPODOBIEŃSTWIE
-    def _get_frontier(self) -> Set[TilePosition]:
-        neighboring_unrevealed_tiles: Set[TilePosition] = set()
+    def _get_frontier(self) -> set[TilePosition]:
+        neighboring_unrevealed_tiles: set[TilePosition] = set()
 
         for sentence in self._knowledge:
             for tile in sentence.tiles:
@@ -214,20 +214,20 @@ class MinesweeperAI:
             - self._revealed_tiles
         )
 
-    def _get_dark_tiles(self) -> Set[TilePosition]:
-        all_tiles: Set[TilePosition] = {
+    def _get_dark_tiles(self) -> set[TilePosition]:
+        all_tiles: set[TilePosition] = {
             TilePosition(x, y)
             for y in range(self._row_count)
             for x in range(self._column_count)
         }
-        known_tiles: Set[TilePosition] = (
+        known_tiles: set[TilePosition] = (
             self._revealed_tiles | self._mines | self._safes | set(self._frontier)
         )
 
         return all_tiles - known_tiles
 
     def _calculate_dark_tile_probability(self) -> None:
-        dark_tiles: Set[TilePosition] = self._get_dark_tiles()
+        dark_tiles: set[TilePosition] = self._get_dark_tiles()
         if dark_tiles:
             frontier_avg_mines: float = 0
             if self._total_valid_mine_placements > 0:
@@ -242,7 +242,7 @@ class MinesweeperAI:
             self._dark_tile_mine_probability = max(0, val)
 
     def calculate_probabilities(self) -> None:
-        self._frontier: List[TilePosition] = list(self._get_frontier())
+        self._frontier: list[TilePosition] = list(self._get_frontier())
         self._total_frontier_mines = 0
         self._total_valid_mine_placements = 0
         self._dark_tile_mine_probability = 0
@@ -252,7 +252,7 @@ class MinesweeperAI:
             self._calculate_dark_tile_probability()
             return
 
-        knowledge_copy: List[Sentence] = [
+        knowledge_copy: list[Sentence] = [
             sentence.copy() for sentence in self._knowledge
         ]
         self._tile_sentence_map = defaultdict(list)
@@ -278,7 +278,7 @@ class MinesweeperAI:
     def _backtrack(
         self,
         tile_index: int,
-        tile_status_map: Dict[TilePosition, TileType],
+        tile_status_map: dict[TilePosition, TileType],
     ) -> None:
         if self._probability_calculations_stop_requested:
             return
@@ -317,7 +317,7 @@ class MinesweeperAI:
         self,
         tile: TilePosition,
         tile_index: int,
-        tile_status_map: Dict[TilePosition, TileType],
+        tile_status_map: dict[TilePosition, TileType],
         tile_type: TileType,
     ) -> None:
         if self._check_knowledge_correctness(tile, tile_type):
@@ -352,8 +352,8 @@ class MinesweeperAI:
         self._probability_calculations_stop_requested = False
 
     @property
-    def safes(self) -> Set[TilePosition]:
-        all_safes: Set[TilePosition] = set()
+    def safes(self) -> set[TilePosition]:
+        all_safes: set[TilePosition] = set()
         for tile in self._safes:
             if tile not in self._revealed_tiles:
                 all_safes.add(tile)
@@ -361,8 +361,8 @@ class MinesweeperAI:
         return all_safes
 
     @property
-    def mines(self) -> Set[TilePosition]:
-        all_mines: Set[TilePosition] = set()
+    def mines(self) -> set[TilePosition]:
+        all_mines: set[TilePosition] = set()
         for tile in self._mines:
             if tile not in self._revealed_tiles:
                 all_mines.add(tile)
@@ -370,7 +370,7 @@ class MinesweeperAI:
         return all_mines
 
     @property
-    def probability_map(self) -> Dict[TilePosition, float]:
+    def probability_map(self) -> dict[TilePosition, float]:
         return self._probability_map
 
     @property

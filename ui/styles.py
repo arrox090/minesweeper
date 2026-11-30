@@ -1,9 +1,7 @@
-from typing import Dict
-
 BASE_WINDOW_WIDTH: int = 1200
 
 # Base colors for the application (Dark Mode Theme)
-COLORS: Dict[str, str] = {
+COLORS: dict[str, str] = {
     "background": "#1e1e2e",
     "surface": "#313244",
     "surface_alt": "#45475a",
@@ -18,7 +16,7 @@ COLORS: Dict[str, str] = {
     "empty": "#bac2de",
 }
 
-NUMBER_COLORS: Dict[int, str] = {
+NUMBER_COLORS: dict[int, str] = {
     1: "#89b4fa",  # Blue
     2: "#a6e3a1",  # Green
     3: "#f38ba8",  # Red

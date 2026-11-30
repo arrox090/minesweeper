@@ -1,4 +1,5 @@
 import pytest
+
 from core.constants import Difficulty
 from core.leaderboard import Leaderboard, LeaderboardEntry
 

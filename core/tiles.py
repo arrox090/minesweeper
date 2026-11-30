@@ -23,7 +23,6 @@ class Tile(ABC):
     @abstractmethod
     def get_display_value(self) -> str:
         """Zwraca co wyswietlic na przycisku"""
-        pass
 
     def __eq__(self, other) -> bool:
         if not isinstance(other, Tile):

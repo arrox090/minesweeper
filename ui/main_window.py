@@ -1,19 +1,18 @@
 from PySide6.QtGui import QCloseEvent, QResizeEvent, Qt
 from PySide6.QtWidgets import (
     QHBoxLayout,
+    QLabel,
+    QMainWindow,
     QPushButton,
     QStackedWidget,
     QVBoxLayout,
-    QLabel,
-    QMainWindow,
     QWidget,
 )
 
 from core.constants import BOARD_CONFIG_MAP, BoardConfig, Difficulty
+from core.leaderboard import Leaderboard
 from ui.game_view import GameView
 from ui.menu_view import MenuView
-from core.leaderboard import Leaderboard
-from typing import Optional
 from ui.styles import BASE_WINDOW_WIDTH, MAIN_QSS
 
 
@@ -58,7 +57,7 @@ class MainWindow(QMainWindow):
         self._menu_view.start_game_requested.connect(self._start_game)
         self._stacked_view.addWidget(self._menu_view)
 
-        self._game_view: Optional[GameView] = None
+        self._game_view: GameView | None = None
 
         main_layout.addWidget(self._stacked_view)
 

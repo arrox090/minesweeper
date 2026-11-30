@@ -17,10 +17,10 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+
 from core.constants import BOARD_CONFIG_MAP, BoardConfig, Difficulty
 from core.leaderboard import Leaderboard, LeaderboardEntry
 from ui.styles import BASE_WINDOW_WIDTH, COLORS
-from typing import List, Optional
 
 
 class MenuView(QWidget):
@@ -198,7 +198,7 @@ class MenuView(QWidget):
         self._recreate_leaderboard_table(Difficulty.BEGINNER)
 
     def _recreate_leaderboard_table(self, difficulty: Difficulty) -> None:
-        entries: List[LeaderboardEntry] = self._leaderboard.leaderboard_entries.get(
+        entries: list[LeaderboardEntry] = self._leaderboard.leaderboard_entries.get(
             difficulty, []
         )
         self._leaderboard_table.setRowCount(len(entries))
@@ -221,7 +221,7 @@ class MenuView(QWidget):
 
     def _refresh_leaderboard_table_highlighting(self) -> None:
         for row in range(self._leaderboard_table.rowCount()):
-            name_item: Optional[QTableWidgetItem] = self._leaderboard_table.item(row, 1)
+            name_item: QTableWidgetItem | None = self._leaderboard_table.item(row, 1)
             assert name_item is not None, f"Name is None for leaderboard entry: {row}"
 
             if (
@@ -229,7 +229,7 @@ class MenuView(QWidget):
                 == name_item.text().lower()
             ):
                 for column in range(self._leaderboard_table.columnCount()):
-                    item: Optional[QTableWidgetItem] = self._leaderboard_table.item(
+                    item: QTableWidgetItem | None = self._leaderboard_table.item(
                         row, column
                     )
                     assert item is not None, (
@@ -240,7 +240,7 @@ class MenuView(QWidget):
                     item.setForeground(QColor(COLORS["background"]))
             else:
                 for column in range(self._leaderboard_table.columnCount()):
-                    item: Optional[QTableWidgetItem] = self._leaderboard_table.item(
+                    item: QTableWidgetItem | None = self._leaderboard_table.item(
                         row, column
                     )
                     assert item is not None, (
