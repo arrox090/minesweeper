@@ -65,7 +65,7 @@ class MinesweeperAI:
         self._row_count: int = row_count
         self._column_count: int = column_count
 
-        # Zaawansowane AI
+        # Advanced AI
         self._total_mines: int = total_mines
         self._total_mines_left: int = total_mines
         self._total_frontier_mines: int = 0
@@ -83,7 +83,7 @@ class MinesweeperAI:
 
         self._knowledge: list[Sentence] = []
 
-    # AI OPARTE NA LOGICE
+    # LOGIC-BASED AI
     def add_knowledge(self, tile: TilePosition, neighboring_mine_count: int) -> None:
         self._mark_safe(tile)
         self._revealed_tiles.add(tile)
@@ -199,7 +199,7 @@ class MinesweeperAI:
 
         return None
 
-    # AI OPARTE NA PRAWDOPODOBIEŃSTWIE
+    # PROBABILITY-BASED AI
     def _get_frontier(self) -> set[TilePosition]:
         neighboring_unrevealed_tiles: set[TilePosition] = set()
 
@@ -247,7 +247,7 @@ class MinesweeperAI:
         self._total_valid_mine_placements = 0
         self._dark_tile_mine_probability = 0
 
-        # Gdy wiemy, ze kazde znane nam pole jest mina lub bezpieczne
+        # Every tile next to a revealed number is already known to be a mine or safe
         if not self._frontier:
             self._calculate_dark_tile_probability()
             return
@@ -265,7 +265,7 @@ class MinesweeperAI:
         self._total_mines_left = self._total_mines - len(self._mines)
         self._backtrack(0, {})
         if self._probability_calculations_stop_requested:
-            return  # Zatrzymanie obliczeń, jeśli zostało zgłoszone
+            return  # Cancelled: keep the previous map
 
         self._probability_map = {}
         if self._total_valid_mine_placements > 0:
@@ -297,7 +297,7 @@ class MinesweeperAI:
             ):
                 mines_in_dark: int = self._total_mines_left - mines_counted
 
-                # mines_in_dark PO total_dark_tiles
+                # Number of ways to place mines_in_dark mines on total_dark_tiles tiles
                 ways: int = math.comb(total_dark_tiles, mines_in_dark)
 
                 for tile, tile_type in tile_status_map.items():

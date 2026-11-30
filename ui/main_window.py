@@ -101,7 +101,7 @@ class MainWindow(QMainWindow):
         self._menu_view.refresh_ui()
 
     def resizeEvent(self, event: QResizeEvent) -> None:
-        """Nadpisanie funkcji skalowania, aby tytul sie powiekszal wraz ze zwiekszeniem okna"""
+        """Scale the title font with the window size"""
         scale: float = self.width() / BASE_WINDOW_WIDTH
         scale = max(0.9, min(scale, 1.4))
 

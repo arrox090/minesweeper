@@ -25,9 +25,8 @@ from ui.styles import get_number_color_style, get_probability_color_style
 
 
 class AIWorker(QObject):
-    finished = Signal(
-        int
-    )  # Signal z identyfikatorem obliczen, aby uniknac konfliktow watkow
+    # Carries the calculation id, so results of cancelled calculations can be ignored
+    finished = Signal(int)
 
     def __init__(self, ai: MinesweeperAI, calculation_id: int) -> None:
         super().__init__()
@@ -466,7 +465,7 @@ class GameView(QWidget):
 
     def _on_ai_probability_calculation_finish(self, calculation_id: int) -> None:
         if calculation_id != self._ai_calculation_id:
-            return  # Ignoruj sygnały z zatrzymanych wątków
+            return  # Ignore results of cancelled calculations
 
         if self._probability_map_visible:
             self._ai_show_probability_map()
@@ -517,7 +516,7 @@ class GameView(QWidget):
             else:
                 return
 
-        # Minimalny margines
+        # Minimum margin
         available_width = round(available_width * 0.9)
         available_height = round(available_height * 0.9)
 
@@ -544,9 +543,7 @@ class GameView(QWidget):
         """)
 
     def resizeEvent(self, event: QResizeEvent) -> None:
-        """
-        Nadpisanie funkcji skalowania, aby pola planszy zmienialy sie w zaleznosci od wielkosci okna
-        """
+        """Resize the tile buttons with the window size"""
         self._resize_tile_buttons()
 
         super().resizeEvent(event)

@@ -63,7 +63,7 @@ class TileType(Enum):
 
 SCORE_MULTIPLIER: int = 100
 
-# cofa do folderu wyzej (folder programu) i tworzy absolutna sciezke do data/leaderboard.json
+# Absolute path to data/leaderboard.json in the project folder
 LEADERBOARD_FILE_PATH = (
     Path(__file__).parent.parent / "data" / "leaderboard.json"
 ).resolve()

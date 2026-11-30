@@ -33,7 +33,7 @@ def get_number_color_style(number: int) -> str:
 
 
 def get_probability_color_style(probability: float) -> str:
-    """Zwraca kod koloru hex na podstawie prawdopodobieństwa (0.0 do 1.0)."""
+    """Returns a hex color for a mine probability (0.0 to 1.0)."""
     # Green -> Yellow -> Orange -> Red
     color: str = ""
 
@@ -44,12 +44,12 @@ def get_probability_color_style(probability: float) -> str:
 
     else:
         if probability < 0.5:
-            # Green to Yellow (0 do 0.5)
+            # Green to Yellow (0 to 0.5)
             r = int(166 + (249 - 166) * (probability * 2))
             g = int(227 + (226 - 227) * (probability * 2))
             b = int(161 + (175 - 161) * (probability * 2))
         else:
-            # Yellow to Red (0.5 do 1.0)
+            # Yellow to Red (0.5 to 1.0)
             adjusted_prob: float = (probability - 0.5) * 2
             r = int(249 + (243 - 249) * adjusted_prob)
             g = int(226 + (139 - 226) * adjusted_prob)

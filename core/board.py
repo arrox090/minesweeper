@@ -26,7 +26,7 @@ class Board:
             for x in range(self._column_count)
         }
 
-        # Utworzenie zbioru koordynatow pol, ktore nie moga byc minami, czyli pierwsza kliknieta + te do okola
+        # Tiles that can't be mines: the first clicked tile and its neighbours
         safe_tiles: set[TilePosition] = self._get_neighbors(*first_tile)
         safe_tiles.add(first_tile)
 
@@ -36,12 +36,12 @@ class Board:
             f"Mine count ({self._mine_count}) exceeds available tiles ({len(possible_mine_tiles)})!"
         )
 
-        # Wybranie losowo pol na ktorych beda znajdowaly sie miny
+        # Randomly choose the mine positions
         mines: set[TilePosition] = set(
             random.sample(list(possible_mine_tiles), self._mine_count)
         )
 
-        # Stworzenie prawidlowej klasy dla kazdego pola i dodanie do listy calej planszy
+        # Create the right tile class for every position and add it to the board
         for y in range(self._row_count):
             self._board.append([])
             for x in range(self._column_count):
@@ -63,7 +63,7 @@ class Board:
         self._is_generated = True
 
     def _get_neighbors(self, x: int, y: int) -> set[TilePosition]:
-        # Przejscie po kazdym polu do okola podanych koordynatow i zwrocenie ich jesli nie sa poza wymiarami planszy
+        # Return all neighbouring positions that are inside the board
         neighbors: set[TilePosition] = set()
         for row in range(y - 1, y + 2):
             for column in range(x - 1, x + 2):
@@ -82,9 +82,9 @@ class Board:
         }
 
     def handle_click(self, clicked_tile: TilePosition) -> set[Tile]:
-        """Zwraca pola do odkrycia"""
+        """Returns the tiles to reveal"""
 
-        # Jezeli gra jest just skonczona, nie wykonuj tej funkcji
+        # Do nothing if the game is already over
         if self._game_state != GameState.ONGOING:
             return set()
 
@@ -93,7 +93,7 @@ class Board:
 
         tile = self._board[clicked_tile.y][clicked_tile.x]
 
-        # Jesli pole jest oflagowane albo juz odkryte, nie mozna go odkryc
+        # Flagged or already revealed tiles can't be revealed
         if tile.is_flagged or tile.is_revealed:
             return set()
 
@@ -104,7 +104,7 @@ class Board:
         return revealed_tiles
 
     def _reveal_tile(self, tile: Tile) -> set[Tile]:
-        # Jesli pole jest oflagowane, nie mozna go odkryc
+        # Flagged tiles can't be revealed
         if tile.is_flagged:
             return set()
 
@@ -122,7 +122,7 @@ class Board:
         return revealed_tiles
 
     def toggle_flag(self, clicked_tile: TilePosition) -> bool | None:
-        # Jezeli gra jest just skonczona, nie wykonuj tej funkcji
+        # Do nothing if the game is already over
         if self._game_state != GameState.ONGOING:
             return
 

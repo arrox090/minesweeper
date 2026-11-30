@@ -20,7 +20,7 @@ class LeaderboardEntry:
 
     @property
     def score(self) -> int:
-        # uzywamy property zamiast post_init i self.score, aby asdict nie zapisywało score do pliku json
+        # A property instead of a field set in __post_init__, so asdict() doesn't save the score to the JSON file
         return round((self.mine_count**2 / max(1, self.time)) * SCORE_MULTIPLIER)
 
 
@@ -78,7 +78,7 @@ class Leaderboard:
             )
 
     def _save_leaderboard(self) -> None:
-        # Musimy zamienic obiekt LeaderboardEntry na slowniki zeby json wiedzial jak to zapisac
+        # Convert LeaderboardEntry objects to dicts so they can be serialized to JSON
         json_safe_dict: dict[str, list[dict[str, Any]]] = {
             difficulty: [asdict(entry) for entry in entries]
             for difficulty, entries in self._leaderboard_entries.items()
@@ -109,7 +109,7 @@ class Leaderboard:
         current_entry_list.append(entry)
         current_entry_list.sort(key=lambda e: e.score, reverse=True)
 
-        # Zapisujemy tylko MAX_ENTRIES_PER_LEADERBOARD najlepszych wynikow
+        # Keep only the MAX_ENTRIES_PER_LEADERBOARD best scores
         self._leaderboard_entries[difficulty] = current_entry_list[
             :MAX_ENTRIES_PER_LEADERBOARD
         ]

@@ -24,7 +24,7 @@ from ui.styles import BASE_WINDOW_WIDTH, COLORS
 
 
 class MenuView(QWidget):
-    # poziom trudnosci, liczba min, nazwa gracza, wlaczony zaawansowany AI (prawdopodobienstwa miny na kazdym polu)
+    # difficulty, mine count, player name, advanced AI enabled (mine probability for every tile)
     start_game_requested = Signal(Difficulty, int, str, bool)
 
     def __init__(self, leaderboard: Leaderboard) -> None:
@@ -280,7 +280,7 @@ class MenuView(QWidget):
         self._recreate_leaderboard_table(difficulty)
 
     def resizeEvent(self, event: QResizeEvent) -> None:
-        """Nadpisanie funkcji skalowania, aby elementy klasy sie zmienialy w zaleznosci od wielkosci okna"""
+        """Scale the menu fonts with the window size"""
         scale = self.width() / BASE_WINDOW_WIDTH
         scale = max(0.9, min(scale, 1.4))
 
