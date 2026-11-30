@@ -318,7 +318,7 @@ class GameView(QWidget):
         else:
             for mine in self._board.all_mines:
                 self._reveal_tile_visually(mine)
-                self._ai_hide_probability_map()
+            self._ai_hide_probability_map()
 
             dialog.setText("You Lost")
 
@@ -341,7 +341,6 @@ class GameView(QWidget):
         assert self._board is not None and self._ai is not None, (
             "Left-click triggered without an active board"
         )
-
         if not self._board.is_generated:
             # 1000ms -> 1s
             self._timer.start(1000)
@@ -361,7 +360,11 @@ class GameView(QWidget):
                 self._ai.add_knowledge(TilePosition(tile.x, tile.y), 0)
             self._reveal_tile_visually(tile)
 
-        if tiles_to_reveal and self._advanced_ai:
+        if (
+            tiles_to_reveal
+            and self._advanced_ai
+            and self._board.state == GameState.ONGOING
+        ):
             self._ai_calculate_probability_map()
 
         if self._board.state != GameState.ONGOING:
