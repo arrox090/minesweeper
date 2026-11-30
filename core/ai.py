@@ -264,6 +264,8 @@ class MinesweeperAI:
 
         self._total_mines_left = self._total_mines - len(self._mines)
         self._backtrack(0, {})
+        if self._probability_calculations_stop_requested:
+            return  # Zatrzymanie obliczeń, jeśli zostało zgłoszone
 
         self._probability_map = {}
         if self._total_valid_mine_placements > 0:

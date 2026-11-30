@@ -25,15 +25,18 @@ from ui.styles import get_number_color_style, get_probability_color_style
 
 
 class AIWorker(QObject):
-    finished = Signal()
+    finished = Signal(
+        int
+    )  # Signal z identyfikatorem obliczen, aby uniknac konfliktow watkow
 
-    def __init__(self, ai: MinesweeperAI) -> None:
+    def __init__(self, ai: MinesweeperAI, calculation_id: int) -> None:
         super().__init__()
         self._ai = ai
+        self._calculation_id = calculation_id
 
     def run(self) -> None:
         self._ai.calculate_probabilities()
-        self.finished.emit()
+        self.finished.emit(self._calculation_id)
 
 
 class TileButton(QPushButton):
@@ -123,6 +126,7 @@ class GameView(QWidget):
         self._ai: MinesweeperAI | None = None
         self._ai_thread: QThread | None = None
         self._ai_worker: AIWorker | None = None
+        self._ai_calculation_id: int = 0
         self._probability_map_visible: bool = False
         self._advanced_ai: bool = advanced_ai
         self._leaderboard: Leaderboard = leaderboard
@@ -460,7 +464,10 @@ class GameView(QWidget):
                     button.set_probability(None)
                     button.reset_visuals(button.text() == "🚩")
 
-    def _on_ai_probability_calculation_finish(self) -> None:
+    def _on_ai_probability_calculation_finish(self, calculation_id: int) -> None:
+        if calculation_id != self._ai_calculation_id:
+            return  # Ignoruj sygnały z zatrzymanych wątków
+
         if self._probability_map_visible:
             self._ai_show_probability_map()
 
@@ -471,7 +478,8 @@ class GameView(QWidget):
             "AI Calculate Probability Map triggered without an active board"
         )
 
-        self._ai_worker = AIWorker(self._ai)
+        self._ai_calculation_id += 1
+        self._ai_worker = AIWorker(self._ai, self._ai_calculation_id)
         self._ai_thread = QThread()
         self._ai_worker.moveToThread(self._ai_thread)
 
@@ -494,6 +502,7 @@ class GameView(QWidget):
             self._ai.request_probability_calculations_stop()
             self._ai_thread.quit()
             self._ai_thread.wait()
+            self._ai.clear_probability_calculations_stop_request()
 
     def _resize_tile_buttons(self) -> None:
         dimensions: QRect = self._gameplay_view.contentsRect()
